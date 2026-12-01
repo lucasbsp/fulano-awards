@@ -78,7 +78,7 @@ export function ResultsDialog({ results, status, generatedAt }: Props) {
           role="region"
           aria-label="Resultados por categoria"
           tabIndex={0}
-          className="mx-2.5 flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:mx-5"
+          className="mx-2.5 flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto rounded-md *:shrink-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:mx-5"
         >
           {!closed && (
             <p role="status" className="rounded-md border bg-muted px-3 py-2.5">
