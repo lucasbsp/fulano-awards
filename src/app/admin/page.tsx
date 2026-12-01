@@ -1,0 +1,164 @@
+import { DownloadIcon } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import { setVotingStatus } from "@/actions/admin/editions";
+import { ActionButton } from "@/components/admin/action-button";
+import { ConfirmAction } from "@/components/admin/confirm-action";
+import { CsvPreview } from "@/components/admin/csv-preview";
+import { EditionsTable } from "@/components/admin/editions-table";
+import { PageHeader } from "@/components/admin/page-header";
+import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { buildResultsGroups, resultsFileName } from "@/lib/csv";
+import { requireAdmin } from "@/lib/dal";
+import { getResults, listEditions, type EditionListItem } from "@/lib/queries";
+import type { VotingStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+// Área restrita: dispensa a validação de navegação instantânea (ver docs/SPEC.md).
+export const instant = false;
+
+const statuses: Record<VotingStatus, { title: string; help: string; dot: string }> = {
+  draft: {
+    title: "Votação em rascunho",
+    help: "O público vê que a votação ainda não começou.",
+    dot: "bg-muted-foreground",
+  },
+  open: {
+    title: "Votação aberta",
+    help: "Votos liberados. Os resultados só aparecem para admins.",
+    dot: "bg-chart-4",
+  },
+  closed: {
+    title: "Votação encerrada",
+    help: "Sem novos votos. Os resultados são públicos.",
+    dot: "bg-chart-2",
+  },
+};
+
+export default function AdminPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-60 w-full" />}>
+      <Overview />
+    </Suspense>
+  );
+}
+
+async function Overview() {
+  await requireAdmin("/admin");
+  const [editions, results] = await Promise.all([listEditions(), getResults()]);
+  const edition = editions.find((item) => item.isActive);
+
+  if (!edition) {
+    return (
+      <>
+        <PageHeader title="Visão geral" />
+        <p>Nenhuma edição ativa. Crie ou ative uma edição abaixo.</p>
+        <EditionsTable editions={editions} />
+      </>
+    );
+  }
+
+  const name = edition.name.trim().endsWith(String(edition.year))
+    ? edition.name
+    : `${edition.name} ${edition.year}`;
+  const stats = [
+    { label: "Categorias", value: edition.categoryCount },
+    {
+      label: "Indicações",
+      value: results?.categories.reduce((sum, category) => sum + category.rows.length, 0) ?? 0,
+    },
+    { label: "Votos", value: edition.voteCount },
+  ];
+
+  return (
+    <>
+      <PageHeader title="Visão geral" description={`${name} · edição ativa`}>
+        <div className="flex flex-wrap gap-2.5">
+          {results && (
+            // Para o cliente vão só as linhas de texto da planilha.
+            <CsvPreview
+              fileName={resultsFileName(results.edition)}
+              groups={buildResultsGroups(results.edition, results.categories)}
+              status={results.edition.votingStatus}
+            />
+          )}
+          {/* <a>, não <Link>: é um download, não uma navegação. */}
+          <a
+            href="/api/admin/export"
+            download
+            className={buttonVariants({ variant: "outline", size: "xl" })}
+          >
+            <DownloadIcon aria-hidden />
+            Exportar CSV
+          </a>
+        </div>
+      </PageHeader>
+
+      <VotingCard edition={edition} />
+
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
+        {stats.map(({ label, value }) => (
+          <div key={label} className="rounded-xl bg-card p-4.5">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="mt-1.5 text-[2.125rem] leading-tight font-black text-primary">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <EditionsTable editions={editions} />
+    </>
+  );
+}
+
+function VotingCard({ edition }: { edition: EditionListItem }) {
+  const status = edition.votingStatus;
+  const { title, help, dot } = statuses[status];
+  const change = (value: VotingStatus) => setVotingStatus.bind(null, edition.id, value);
+
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-5 rounded-xl bg-card p-6">
+      <div>
+        <h2 className="flex items-center gap-2.5 text-[1.375rem] font-black">
+          <span aria-hidden className={cn("size-3 shrink-0 rounded-full", dot)} />
+          {title}
+        </h2>
+        <p className="mt-1.5 text-muted-foreground">{help}</p>
+        <Link href="/resultados" className="mt-1 flex min-h-11 items-center text-primary underline">
+          {status === "closed" ? "Ver resultados" : "Ver resultados parciais"}
+        </Link>
+      </div>
+      <div role="group" aria-label="Status da votação" className="flex flex-wrap gap-2.5">
+        {status !== "draft" && (
+          <ActionButton key="draft" variant="outline" size="xl" action={change("draft")}>
+            Voltar a rascunho
+          </ActionButton>
+        )}
+        {status !== "open" && (
+          <ActionButton
+            key="open"
+            variant={status === "draft" ? "default" : "outline"}
+            size="xl"
+            action={change("open")}
+          >
+            {status === "draft" ? "Abrir votação" : "Reabrir votação"}
+          </ActionButton>
+        )}
+        {/* Encerrar publica os resultados: pede confirmação. */}
+        {status !== "closed" && (
+          <ConfirmAction
+            key="closed"
+            label="Encerrar votação"
+            title="Encerrar a votação?"
+            description="Os resultados ficarão visíveis para todo mundo."
+            confirmLabel="Encerrar"
+            variant="default"
+            size="xl"
+            triggerClassName="bg-chart-2 font-black hover:bg-chart-2/80"
+            action={change("closed")}
+          />
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,210 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-figtree, system-ui), sans-serif;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Tema único, escuro (o <html> também leva a classe `dark`). */
+:root {
+  color-scheme: dark;
+  --background: #1b1b1b;
+  --foreground: #f2f2f2;
+  --card: #252525;
+  --card-foreground: #f2f2f2;
+  --popover: #2a2a2a;
+  --popover-foreground: #f2f2f2;
+  --primary: #ffd979;
+  --primary-foreground: #111111;
+  --secondary: #333333;
+  --secondary-foreground: #f2f2f2;
+  --muted: #303030;
+  --muted-foreground: #b4bac0;
+  --accent: #383838;
+  --accent-foreground: #ffffff;
+  --destructive: #ff8f87;
+  --border: rgb(255 255 255 / 14%);
+  --input: rgb(255 255 255 / 22%);
+  --ring: #ffd979;
+  --chart-1: #ffd979;
+  --chart-2: #e96f7e;
+  --chart-3: #86cedd;
+  --chart-4: #74ae72;
+  --chart-5: #8a6ae0;
+  --radius: 0.375rem;
+  --sidebar: #252525;
+  --sidebar-foreground: #f2f2f2;
+  --sidebar-primary: #ffd979;
+  --sidebar-primary-foreground: #111111;
+  --sidebar-accent: #383838;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 14%);
+  --sidebar-ring: #ffd979;
+}
+
+@layer components {
+  /* Sombra sólida em diagonal (cartões "3D"). Cor em --edge. */
+  .awards-3d {
+    box-shadow:
+      1px 1px 0 var(--edge),
+      2px 2px 0 var(--edge),
+      3px 3px 0 var(--edge),
+      4px 4px 0 var(--edge),
+      5px 5px 0 var(--edge),
+      6px 6px 0 var(--edge);
+  }
+}
+
+/*
+ * Botão de abrir/recolher sobre a miniatura. Fora de @layer pelo mesmo motivo do
+ * .awards-button. A sombra substitui o anel do <Button> (também é box-shadow),
+ * então o foco é marcado com um outline.
+ */
+.awards-thumb-button {
+  border: 2px solid var(--primary);
+  border-radius: 0;
+  background-color: #1b1b1b;
+  color: var(--primary);
+  box-shadow:
+    3px 3px 0 #000,
+    5px 5px 0 #000;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.awards-thumb-button:focus-visible {
+  background-color: var(--primary);
+  color: #1b1b1b;
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Em tela de toque o :hover fica preso depois do toque. */
+@media (hover: hover) {
+  .awards-thumb-button:hover {
+    background-color: var(--primary);
+    color: #1b1b1b;
+  }
+}
+
+/*
+ * Botões dos jogos. Fora de @layer de propósito: precisam vencer as
+ * utilidades do <Button> (fundo, borda e raio) sem depender da ordem do CSS.
+ */
+.awards-button {
+  border: 2px solid #1b1b1b;
+  border-radius: 2px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.awards-button:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: #ffffff;
+  color: #111111;
+}
+
+/* Jogo escolhido: contorno dourado, sem efeito de hover. */
+.awards-button.awards-button-voted,
+.awards-button.awards-button-voted:hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--primary);
+  background-color: transparent;
+  color: var(--primary);
+  cursor: default;
+}
+
+/*
+ * Voto que pode ser retirado. Com `data-armed`, o hover e o foco por teclado
+ * avisam da remoção. Os seletores precisam vencer os de .awards-button-voted.
+ */
+.awards-button.awards-button-voted.awards-button-removable:not(:disabled, [aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+.awards-button.awards-button-removable[data-armed]:focus-visible:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--destructive);
+  color: var(--destructive);
+
+  .awards-vote-current {
+    visibility: hidden;
+  }
+
+  .awards-vote-remove {
+    visibility: visible;
+  }
+}
+
+/* Em tela de toque o :hover fica preso depois do toque. */
+@media (hover: hover) {
+  .awards-button.awards-button-removable[data-armed]:hover:not(:disabled, [aria-disabled="true"]) {
+    border-color: var(--destructive);
+    color: var(--destructive);
+
+    .awards-vote-current {
+      visibility: hidden;
+    }
+
+    .awards-vote-remove {
+      visibility: visible;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}

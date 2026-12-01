@@ -1,0 +1,1 @@
+ALTER TABLE "categories" ADD COLUMN "banner_repeat" boolean DEFAULT false NOT NULL;

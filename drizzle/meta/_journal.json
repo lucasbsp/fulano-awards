@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795890903292,
+      "tag": "0000_brief_callisto",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795956476869,
+      "tag": "0001_identidade_visual",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795964662047,
+      "tag": "0002_banner_categoria",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795967123457,
+      "tag": "0003_banner_repetir",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796142383274,
+      "tag": "0004_politica_privacidade",
+      "breakpoints": true
+    }
+  ]
+}

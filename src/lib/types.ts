@@ -1,0 +1,97 @@
+export type VotingStatus = "draft" | "open" | "closed";
+
+export type NomineeDTO = {
+  id: number;
+  name: string;
+  imageUrl: string;
+  steamUrl: string | null;
+  description: string | null;
+};
+
+export type CategoryDTO = {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+  /** Visual próprio; `null` = padrão. */
+  color: string | null;
+  /** Miniatura da seção e do carrossel. */
+  imageUrl: string | null;
+  /** Fundo da faixa externa da seção. */
+  bannerUrl: string | null;
+  /** Com banner: repetir a imagem até o fim da seção. */
+  bannerRepeat: boolean;
+  nominees: NomineeDTO[];
+};
+
+export type EditionDTO = {
+  id: number;
+  name: string;
+  year: number;
+  votingStatus: VotingStatus;
+  /** Visual próprio; `null` = padrão. */
+  accentColor: string | null;
+  bannerUrl: string | null;
+};
+
+export type SiteSettingsDTO = {
+  /** Já resolvido: o configurado ou o padrão. */
+  siteName: string;
+  primaryColor: string | null;
+  logoUrl: string | null;
+};
+
+export type CatalogDTO = {
+  edition: EditionDTO;
+  categories: CategoryDTO[];
+} | null;
+
+export type ViewerDTO =
+  | { signedIn: false }
+  | {
+      signedIn: true;
+      name: string | null;
+      image: string | null;
+      isAdmin: boolean;
+      votes: Record<number, number>;
+    };
+
+export type ResultRowDTO = {
+  gameId: number;
+  name: string;
+  imageUrl: string;
+  votes: number;
+  percent: number;
+  isWinner: boolean;
+};
+
+export type CategoryResultDTO = {
+  categoryId: number;
+  name: string;
+  totalVotes: number;
+  rows: ResultRowDTO[];
+};
+
+export type ActionResult<T> =
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      error: "unauthenticated" | "forbidden" | "voting_closed" | "invalid" | "conflict";
+      message: string;
+    };
+
+export type FormState = {
+  ok?: boolean;
+  message?: string;
+  fieldErrors?: Record<string, string>;
+};
+
+/** Resultado da busca de um link no cadastro rápido de jogo. */
+export type SteamLookupDTO = {
+  appId: number;
+  /** `null`: não foi possível obter o nome na Steam. */
+  name: string | null;
+  coverUrl: string;
+  /** Jogo já cadastrado com o mesmo appId. */
+  duplicate: { id: number; name: string } | null;
+};

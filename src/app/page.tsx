@@ -1,0 +1,37 @@
+import { Suspense } from "react";
+import { AwardsPage } from "@/components/awards/awards-page";
+import { AwardsSkeleton } from "@/components/awards/awards-skeleton";
+import { getViewer } from "@/lib/dal";
+import { getActiveCatalog, getMyVotes, getSiteSettings } from "@/lib/queries";
+import type { ViewerDTO } from "@/lib/types";
+
+export default function Home() {
+  return (
+    <main className="flex w-full flex-1 flex-col">
+      <Suspense fallback={<AwardsSkeleton />}>
+        <HomeContent />
+      </Suspense>
+    </main>
+  );
+}
+
+async function HomeContent() {
+  const [catalog, user, { siteName }] = await Promise.all([
+    getActiveCatalog(),
+    getViewer(),
+    getSiteSettings(),
+  ]);
+
+  // Só o necessário vai para o cliente (sem id nem e-mail).
+  const viewer: ViewerDTO = user
+    ? {
+        signedIn: true,
+        name: user.name,
+        image: user.image,
+        isAdmin: user.isAdmin,
+        votes: await getMyVotes(user.id),
+      }
+    : { signedIn: false };
+
+  return <AwardsPage catalog={catalog} viewer={viewer} siteName={siteName} />;
+}

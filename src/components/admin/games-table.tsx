@@ -1,0 +1,143 @@
+"use client";
+
+import { PencilIcon, Trash2Icon } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+import { deleteGame } from "@/actions/admin/games";
+import { ConfirmAction } from "@/components/admin/confirm-action";
+import { deletedVotesWarning, plural } from "@/components/admin/format";
+import { GameCategoriesSelect } from "@/components/admin/game-categories-select";
+import { buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { GameListItem } from "@/lib/queries";
+import { filterGames, type GameCategoryFilter } from "@/lib/search";
+
+type Props = {
+  games: GameListItem[];
+  /** Categorias da edição ativa. */
+  options: { id: number; name: string }[];
+};
+
+/** Lista de jogos com busca por nome e filtro por categoria, tudo no navegador. */
+export function GamesTable({ games, options }: Props) {
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<GameCategoryFilter>("all");
+  // A categoria escolhida pode ter sido excluída.
+  const filter =
+    typeof selected === "number" && !options.some((option) => option.id === selected)
+      ? "all"
+      : selected;
+
+  if (games.length === 0) return <p>Nenhum jogo cadastrado.</p>;
+
+  const visible = filterGames(games, query, filter);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
+          type="search"
+          aria-label="Buscar jogo"
+          placeholder="Buscar jogo..."
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="h-11 flex-[1_1_15rem]"
+        />
+        <select
+          aria-label="Filtrar por categoria"
+          value={filter}
+          onChange={(event) => {
+            const { value } = event.target;
+            setSelected(value === "all" || value === "none" ? value : Number(value));
+          }}
+          className="h-11 max-w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 [&>option]:bg-popover [&>option]:text-popover-foreground"
+        >
+          <option value="all">Todas as categorias</option>
+          {options.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.name}
+            </option>
+          ))}
+          <option value="none">Sem categoria nesta edição</option>
+        </select>
+        <p role="status" className="text-[0.8125rem] text-muted-foreground">
+          {visible.length} de {plural(games.length, "jogo", "jogos")}
+        </p>
+      </div>
+
+      {visible.length === 0 ? (
+        <p>Nenhum jogo encontrado.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl bg-card px-5 py-1">
+          <table className="w-full min-w-160 text-left">
+            <thead className="text-[0.8125rem] text-muted-foreground">
+              <tr>
+                <th scope="col" className="py-3 font-semibold">
+                  Jogo
+                </th>
+                <th scope="col" className="font-semibold">
+                  Categorias
+                </th>
+                <th scope="col" className="font-semibold">
+                  Votos
+                </th>
+                <th scope="col" className="text-right font-semibold">
+                  Ações
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((game) => (
+                <tr key={game.id} className="border-t">
+                  <th scope="row" className="py-2.5 pr-3">
+                    <div className="flex items-center gap-3">
+                      <Image
+                        src={game.imageUrl}
+                        alt=""
+                        width={86}
+                        height={40}
+                        className="h-10 w-21.5 shrink-0 rounded-md bg-muted object-cover"
+                      />
+                      <span className="font-bold">{game.name}</span>
+                    </div>
+                  </th>
+                  <td className="pr-3">
+                    <GameCategoriesSelect
+                      gameId={game.id}
+                      gameName={game.name}
+                      options={options}
+                      categories={game.categories}
+                    />
+                  </td>
+                  <td className="pr-3 font-bold text-primary">{game.voteCount}</td>
+                  <td>
+                    <div className="flex justify-end">
+                      <Link
+                        href={`/admin/jogos/${game.id}`}
+                        aria-label={`Editar ${game.name}`}
+                        className={buttonVariants({ variant: "ghost", size: "icon-xl" })}
+                      >
+                        <PencilIcon aria-hidden />
+                      </Link>
+                      <ConfirmAction
+                        label="Excluir"
+                        ariaLabel={`Excluir ${game.name}`}
+                        title={`Excluir ${game.name}?`}
+                        description={deletedVotesWarning(game.voteCount)}
+                        size="icon-xl"
+                        triggerClassName="bg-transparent dark:bg-transparent"
+                        triggerContent={<Trash2Icon aria-hidden />}
+                        action={deleteGame.bind(null, game.id)}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

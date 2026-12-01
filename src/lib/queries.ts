@@ -1,0 +1,483 @@
+import "server-only";
+import { cache } from "react";
+import { and, asc, count, desc, eq } from "drizzle-orm";
+import { connection } from "next/server";
+import { getDb } from "@/db";
+import {
+  categories,
+  categoryGames,
+  editions,
+  games,
+  privacySettings,
+  siteSettings,
+  votes,
+} from "@/db/schema";
+import { normalizeHex } from "@/lib/colors";
+import { isUndefinedTable } from "@/lib/db-errors";
+import { safeImageSrc } from "@/lib/image-input";
+import { DEFAULT_SITE_NAME } from "@/lib/site";
+import type {
+  CatalogDTO,
+  CategoryResultDTO,
+  EditionDTO,
+  NomineeDTO,
+  SiteSettingsDTO,
+} from "@/lib/types";
+
+// Toda leitura começa com `await connection()`: o build nunca toca no banco.
+
+export type EditionInfo = EditionDTO;
+
+export type EditionListItem = EditionInfo & {
+  isActive: boolean;
+  categoryCount: number;
+  voteCount: number;
+};
+
+export type CategoryListItem = {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+  color: string | null;
+  imageUrl: string | null;
+  bannerUrl: string | null;
+  bannerRepeat: boolean;
+  voteCount: number;
+  games: { id: number; name: string; voteCount: number }[];
+};
+
+export type GameListItem = {
+  id: number;
+  name: string;
+  imageUrl: string;
+  steamUrl: string | null;
+  /** Categorias da edição ativa, com os votos que o jogo tem em cada uma. */
+  categories: { id: number; name: string; voteCount: number }[];
+  /** Votos em todas as edições: é o que a exclusão do jogo apaga. */
+  voteCount: number;
+};
+
+export type GameDetail = {
+  id: number;
+  name: string;
+  description: string | null;
+  steamUrl: string | null;
+  imageUrl: string;
+  /** Categorias da edição ativa. */
+  categoryIds: number[];
+  votesByCategory: Record<number, number>;
+};
+
+// Cores e links são conferidos também na leitura: o valor vai para CSS e <img>.
+function withSafeEditionVisual<
+  T extends { accentColor: string | null; bannerUrl: string | null },
+>(edition: T): T {
+  return {
+    ...edition,
+    accentColor: normalizeHex(edition.accentColor),
+    bannerUrl: safeImageSrc(edition.bannerUrl),
+  };
+}
+
+function withSafeCategoryVisual<
+  T extends { color: string | null; imageUrl: string | null; bannerUrl: string | null },
+>(category: T): T {
+  return {
+    ...category,
+    color: normalizeHex(category.color),
+    imageUrl: safeImageSrc(category.imageUrl),
+    bannerUrl: safeImageSrc(category.bannerUrl),
+  };
+}
+
+/** Valores gravados (nulos = padrão). Para o admin: falhas aparecem como erro. */
+export async function getStoredSiteSettings() {
+  await connection();
+  const db = await getDb();
+  const [row] = await db
+    .select({
+      siteName: siteSettings.siteName,
+      primaryColor: siteSettings.primaryColor,
+      logoUrl: siteSettings.logoUrl,
+    })
+    .from(siteSettings)
+    .where(eq(siteSettings.id, 1));
+  return {
+    siteName: row?.siteName?.trim() || null,
+    primaryColor: normalizeHex(row?.primaryColor),
+    logoUrl: safeImageSrc(row?.logoUrl ?? null),
+  };
+}
+
+/**
+ * Identidade visual do site (título, cabeçalho, cor). É usada no layout: se a
+ * leitura falhar, vale o padrão em vez de derrubar todas as páginas.
+ */
+export const getSiteSettings = cache(async (): Promise<SiteSettingsDTO> => {
+  // Fora do catch: no prerender, connection() interrompe a renderização de propósito.
+  await connection();
+  try {
+    const stored = await getStoredSiteSettings();
+    return { ...stored, siteName: stored.siteName ?? DEFAULT_SITE_NAME };
+  } catch (error) {
+    console.error(error);
+    return { siteName: DEFAULT_SITE_NAME, primaryColor: null, logoUrl: null };
+  }
+});
+
+type PrivacySettings = { contactEmail: string | null; body: string | null };
+
+const DEFAULT_PRIVACY: PrivacySettings = { contactEmail: null, body: null };
+
+async function readPrivacySettings(): Promise<PrivacySettings> {
+  const db = await getDb();
+  const [row] = await db
+    .select({ contactEmail: privacySettings.contactEmail, body: privacySettings.body })
+    .from(privacySettings)
+    .where(eq(privacySettings.id, 1));
+  return row ?? DEFAULT_PRIVACY;
+}
+
+/**
+ * Privacidade gravada, para o admin. `null` = a tabela ainda não existe; outras
+ * falhas aparecem como erro, para não salvar o padrão por cima.
+ */
+export async function getStoredPrivacySettings(): Promise<PrivacySettings | null> {
+  await connection();
+  try {
+    return await readPrivacySettings();
+  } catch (error) {
+    if (isUndefinedTable(error)) return null;
+    throw error;
+  }
+}
+
+/** Privacidade da página pública: se a leitura falhar, vale o texto padrão sem e-mail. */
+export async function getPrivacySettings(): Promise<PrivacySettings> {
+  // Fora do catch: no prerender, connection() interrompe a renderização de propósito.
+  await connection();
+  try {
+    return await readPrivacySettings();
+  } catch (error) {
+    console.error(error);
+    return DEFAULT_PRIVACY;
+  }
+}
+
+export async function getActiveEdition(): Promise<EditionInfo | null> {
+  await connection();
+  const db = await getDb();
+  const [edition] = await db
+    .select({
+      id: editions.id,
+      name: editions.name,
+      year: editions.year,
+      votingStatus: editions.votingStatus,
+      accentColor: editions.accentColor,
+      bannerUrl: editions.bannerUrl,
+    })
+    .from(editions)
+    .where(eq(editions.isActive, true))
+    .limit(1);
+  return edition ? withSafeEditionVisual(edition) : null;
+}
+
+/** Edição ativa com categorias e indicados, sem contagem de votos (é pública). */
+export async function getActiveCatalog(): Promise<CatalogDTO> {
+  await connection();
+  const edition = await getActiveEdition();
+  if (!edition) return null;
+  // Antes de começar, os indicados nem saem do servidor.
+  if (edition.votingStatus === "draft") return { edition, categories: [] };
+
+  const db = await getDb();
+  const [categoryRows, nomineeRows] = await Promise.all([
+    db
+      .select({
+        id: categories.id,
+        slug: categories.slug,
+        name: categories.name,
+        description: categories.description,
+        color: categories.color,
+        imageUrl: categories.imageUrl,
+        bannerUrl: categories.bannerUrl,
+        bannerRepeat: categories.bannerRepeat,
+      })
+      .from(categories)
+      .where(eq(categories.editionId, edition.id))
+      .orderBy(asc(categories.sortOrder), asc(categories.id)),
+    db
+      .select({
+        categoryId: categoryGames.categoryId,
+        id: games.id,
+        name: games.name,
+        imageUrl: games.imageUrl,
+        steamUrl: games.steamUrl,
+        description: games.description,
+      })
+      .from(categoryGames)
+      .innerJoin(categories, eq(categories.id, categoryGames.categoryId))
+      .innerJoin(games, eq(games.id, categoryGames.gameId))
+      .where(eq(categories.editionId, edition.id))
+      .orderBy(asc(categoryGames.sortOrder), asc(games.name)),
+  ]);
+
+  const nomineesBy = new Map<number, NomineeDTO[]>();
+  for (const { categoryId, ...nominee } of nomineeRows) {
+    const list = nomineesBy.get(categoryId);
+    if (list) list.push(nominee);
+    else nomineesBy.set(categoryId, [nominee]);
+  }
+
+  return {
+    edition,
+    categories: categoryRows.map((category) => ({
+      ...withSafeCategoryVisual(category),
+      nominees: nomineesBy.get(category.id) ?? [],
+    })),
+  };
+}
+
+/** Votos da pessoa na edição ativa: categoria -> jogo. */
+export async function getMyVotes(userId: string): Promise<Record<number, number>> {
+  await connection();
+  const db = await getDb();
+  const rows = await db
+    .select({ categoryId: votes.categoryId, gameId: votes.gameId })
+    .from(votes)
+    .innerJoin(categories, eq(categories.id, votes.categoryId))
+    .innerJoin(editions, eq(editions.id, categories.editionId))
+    .where(and(eq(votes.userId, userId), eq(editions.isActive, true)));
+  return Object.fromEntries(rows.map((row) => [row.categoryId, row.gameId]));
+}
+
+export async function listEditions(): Promise<EditionListItem[]> {
+  await connection();
+  const db = await getDb();
+  const [rows, categoryCounts, voteCounts] = await Promise.all([
+    db
+      .select({
+        id: editions.id,
+        name: editions.name,
+        year: editions.year,
+        votingStatus: editions.votingStatus,
+        isActive: editions.isActive,
+        accentColor: editions.accentColor,
+        bannerUrl: editions.bannerUrl,
+      })
+      .from(editions)
+      .orderBy(desc(editions.year), desc(editions.id)),
+    db
+      .select({ editionId: categories.editionId, total: count() })
+      .from(categories)
+      .groupBy(categories.editionId),
+    db
+      .select({ editionId: categories.editionId, total: count() })
+      .from(votes)
+      .innerJoin(categories, eq(categories.id, votes.categoryId))
+      .groupBy(categories.editionId),
+  ]);
+
+  const categoriesBy = new Map(categoryCounts.map((row) => [row.editionId, row.total]));
+  const votesBy = new Map(voteCounts.map((row) => [row.editionId, row.total]));
+
+  return rows.map((row) => ({
+    ...withSafeEditionVisual(row),
+    categoryCount: categoriesBy.get(row.id) ?? 0,
+    voteCount: votesBy.get(row.id) ?? 0,
+  }));
+}
+
+/** Categorias da edição, em ordem, com os jogos indicados e seus votos. */
+async function loadCategories(editionId: number) {
+  const db = await getDb();
+  const [categoryRows, nomineeRows, voteRows] = await Promise.all([
+    db
+      .select({
+        id: categories.id,
+        slug: categories.slug,
+        name: categories.name,
+        description: categories.description,
+        color: categories.color,
+        imageUrl: categories.imageUrl,
+        bannerUrl: categories.bannerUrl,
+        bannerRepeat: categories.bannerRepeat,
+      })
+      .from(categories)
+      .where(eq(categories.editionId, editionId))
+      .orderBy(asc(categories.sortOrder), asc(categories.id)),
+    db
+      .select({
+        categoryId: categoryGames.categoryId,
+        id: games.id,
+        name: games.name,
+        imageUrl: games.imageUrl,
+      })
+      .from(categoryGames)
+      .innerJoin(categories, eq(categories.id, categoryGames.categoryId))
+      .innerJoin(games, eq(games.id, categoryGames.gameId))
+      .where(eq(categories.editionId, editionId))
+      .orderBy(asc(categoryGames.sortOrder), asc(games.name)),
+    db
+      .select({ categoryId: votes.categoryId, gameId: votes.gameId, total: count() })
+      .from(votes)
+      .innerJoin(categories, eq(categories.id, votes.categoryId))
+      .where(eq(categories.editionId, editionId))
+      .groupBy(votes.categoryId, votes.gameId),
+  ]);
+
+  const votesBy = new Map(voteRows.map((row) => [`${row.categoryId}:${row.gameId}`, row.total]));
+
+  return categoryRows.map((category) => {
+    const nominees = nomineeRows
+      .filter((row) => row.categoryId === category.id)
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        imageUrl: row.imageUrl,
+        voteCount: votesBy.get(`${category.id}:${row.id}`) ?? 0,
+      }));
+    return {
+      ...withSafeCategoryVisual(category),
+      nominees,
+      voteCount: nominees.reduce((sum, nominee) => sum + nominee.voteCount, 0),
+    };
+  });
+}
+
+/** Categorias da edição ativa (vazio se não houver edição ativa). */
+export async function listCategories(): Promise<CategoryListItem[]> {
+  await connection();
+  const edition = await getActiveEdition();
+  if (!edition) return [];
+
+  const list = await loadCategories(edition.id);
+
+  return list.map(({ nominees, ...category }) => ({
+    ...category,
+    games: nominees.map(({ id, name, voteCount }) => ({ id, name, voteCount })),
+  }));
+}
+
+export async function listGames(): Promise<GameListItem[]> {
+  await connection();
+  const db = await getDb();
+  const [gameRows, linkRows, voteRows] = await Promise.all([
+    db
+      .select({
+        id: games.id,
+        name: games.name,
+        imageUrl: games.imageUrl,
+        steamUrl: games.steamUrl,
+      })
+      .from(games)
+      .orderBy(asc(games.name)),
+    db
+      .select({ gameId: categoryGames.gameId, id: categories.id, name: categories.name })
+      .from(categoryGames)
+      .innerJoin(categories, eq(categories.id, categoryGames.categoryId))
+      .innerJoin(editions, eq(editions.id, categories.editionId))
+      .where(eq(editions.isActive, true))
+      .orderBy(asc(categories.sortOrder), asc(categories.id)),
+    db
+      .select({ gameId: votes.gameId, categoryId: votes.categoryId, total: count() })
+      .from(votes)
+      .groupBy(votes.gameId, votes.categoryId),
+  ]);
+
+  const votesBy = new Map<number, number>();
+  const votesByLink = new Map<string, number>();
+  for (const row of voteRows) {
+    votesBy.set(row.gameId, (votesBy.get(row.gameId) ?? 0) + row.total);
+    votesByLink.set(`${row.categoryId}:${row.gameId}`, row.total);
+  }
+
+  return gameRows.map((game) => ({
+    ...game,
+    categories: linkRows
+      .filter((link) => link.gameId === game.id)
+      .map(({ id, name }) => ({
+        id,
+        name,
+        voteCount: votesByLink.get(`${id}:${game.id}`) ?? 0,
+      })),
+    voteCount: votesBy.get(game.id) ?? 0,
+  }));
+}
+
+export async function getGame(id: number): Promise<GameDetail | null> {
+  await connection();
+  const db = await getDb();
+  const [game] = await db
+    .select({
+      id: games.id,
+      name: games.name,
+      description: games.description,
+      steamUrl: games.steamUrl,
+      imageUrl: games.imageUrl,
+    })
+    .from(games)
+    .where(eq(games.id, id))
+    .limit(1);
+  if (!game) return null;
+
+  const [links, voteRows] = await Promise.all([
+    db
+      .select({ categoryId: categoryGames.categoryId })
+      .from(categoryGames)
+      .innerJoin(categories, eq(categories.id, categoryGames.categoryId))
+      .innerJoin(editions, eq(editions.id, categories.editionId))
+      .where(and(eq(categoryGames.gameId, id), eq(editions.isActive, true)))
+      .orderBy(asc(categories.id)),
+    db
+      .select({ categoryId: votes.categoryId, total: count() })
+      .from(votes)
+      .where(eq(votes.gameId, id))
+      .groupBy(votes.categoryId),
+  ]);
+
+  return {
+    ...game,
+    categoryIds: links.map((link) => link.categoryId),
+    votesByCategory: Object.fromEntries(voteRows.map((row) => [row.categoryId, row.total])),
+  };
+}
+
+/**
+ * Resultados da edição ativa; jogos sem voto aparecem e empatados no topo são
+ * todos vencedores. Quem chama decide se o visitante pode ver (admin ou closed).
+ */
+export async function getResults(): Promise<{
+  edition: EditionInfo;
+  categories: CategoryResultDTO[];
+} | null> {
+  await connection();
+  const edition = await getActiveEdition();
+  if (!edition) return null;
+
+  const list = await loadCategories(edition.id);
+
+  return {
+    edition,
+    categories: list.map((category) => {
+      const total = category.voteCount;
+      const top = Math.max(0, ...category.nominees.map((nominee) => nominee.voteCount));
+      return {
+        categoryId: category.id,
+        name: category.name,
+        totalVotes: total,
+        rows: category.nominees
+          .map((nominee) => ({
+            gameId: nominee.id,
+            name: nominee.name,
+            imageUrl: nominee.imageUrl,
+            votes: nominee.voteCount,
+            percent: total > 0 ? (nominee.voteCount / total) * 100 : 0,
+            isWinner: top > 0 && nominee.voteCount === top,
+          }))
+          .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name, "pt-BR")),
+      };
+    }),
+  };
+}

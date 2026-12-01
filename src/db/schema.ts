@@ -1,0 +1,191 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  foreignKey,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () =>
+  timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date());
+
+// Auth.js: os nomes das propriedades são os que o DrizzleAdapter exige.
+
+export const users = pgTable("users", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  name: text("name"),
+  email: text("email").unique(),
+  emailVerified: timestamp("email_verified", { mode: "date" }),
+  image: text("image"),
+});
+
+export const accounts = pgTable(
+  "accounts",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").$type<"oauth" | "oidc" | "email" | "webauthn">().notNull(),
+    provider: text("provider").notNull(),
+    providerAccountId: text("provider_account_id").notNull(),
+    refresh_token: text("refresh_token"),
+    access_token: text("access_token"),
+    expires_at: integer("expires_at"),
+    token_type: text("token_type"),
+    scope: text("scope"),
+    id_token: text("id_token"),
+    session_state: text("session_state"),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.providerAccountId] })],
+);
+
+export const sessions = pgTable("sessions", {
+  sessionToken: text("session_token").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expires: timestamp("expires", { mode: "date" }).notNull(),
+});
+
+export const verificationTokens = pgTable(
+  "verification_tokens",
+  {
+    identifier: text("identifier").notNull(),
+    token: text("token").notNull(),
+    expires: timestamp("expires", { mode: "date" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.identifier, t.token] })],
+);
+
+// Domínio
+
+/** Identidade visual do site: uma linha só (id = 1). Campo nulo = padrão. */
+export const siteSettings = pgTable(
+  "site_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    siteName: text("site_name"),
+    primaryColor: text("primary_color"),
+    logoUrl: text("logo_url"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("site_settings_single_row", sql`${t.id} = 1`)],
+);
+
+/** Política de privacidade: uma linha só (id = 1). `body` nulo = texto padrão. */
+export const privacySettings = pgTable(
+  "privacy_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    contactEmail: text("contact_email"),
+    body: text("body"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("privacy_settings_single_row", sql`${t.id} = 1`)],
+);
+
+export const votingStatusEnum = pgEnum("voting_status", ["draft", "open", "closed"]);
+
+export const editions = pgTable(
+  "editions",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    year: integer("year").notNull(),
+    votingStatus: votingStatusEnum("voting_status").notNull().default("draft"),
+    isActive: boolean("is_active").notNull().default(false),
+    /** Visual da edição; nulo = padrão. */
+    accentColor: text("accent_color"),
+    bannerUrl: text("banner_url"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // No máximo uma edição ativa.
+    uniqueIndex("editions_one_active_idx")
+      .on(t.isActive)
+      .where(sql`${t.isActive} = true`),
+  ],
+);
+
+export const categories = pgTable(
+  "categories",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    editionId: integer("edition_id")
+      .notNull()
+      .references(() => editions.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    /** Visual da categoria; nulo = padrão. */
+    color: text("color"),
+    imageUrl: text("image_url"),
+    bannerUrl: text("banner_url"),
+    /** Repete o banner até o fim da seção (só vale com banner). */
+    bannerRepeat: boolean("banner_repeat").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("categories_edition_slug_unique").on(t.editionId, t.slug)],
+);
+
+export const games = pgTable("games", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  description: text("description"),
+  steamUrl: text("steam_url"),
+  steamAppId: integer("steam_app_id").unique(),
+  imageUrl: text("image_url").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const categoryGames = pgTable(
+  "category_games",
+  {
+    categoryId: integer("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.categoryId, t.gameId] })],
+);
+
+export const votes = pgTable(
+  "votes",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    categoryId: integer("category_id").notNull(),
+    gameId: integer("game_id").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    // 1 voto por usuário e categoria.
+    primaryKey({ columns: [t.userId, t.categoryId] }),
+    // Só é possível votar em um jogo indicado na categoria.
+    foreignKey({
+      name: "votes_nominee_fk",
+      columns: [t.categoryId, t.gameId],
+      foreignColumns: [categoryGames.categoryId, categoryGames.gameId],
+    }).onDelete("cascade"),
+  ],
+);
