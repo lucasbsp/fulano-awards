@@ -1,15 +1,19 @@
 import { DownloadIcon } from "lucide-react";
-import Link from "next/link";
 import { Suspense } from "react";
 import { setVotingStatus } from "@/actions/admin/editions";
 import { ActionButton } from "@/components/admin/action-button";
 import { ConfirmAction } from "@/components/admin/confirm-action";
 import { CsvPreview } from "@/components/admin/csv-preview";
 import { EditionsTable } from "@/components/admin/editions-table";
+import { ResultsDialog } from "@/components/admin/results-dialog";
 import { PageHeader } from "@/components/admin/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { buildResultsGroups, resultsFileName } from "@/lib/csv";
+import {
+  buildResultsGroups,
+  formatGeneratedAtLong,
+  resultsFileName,
+} from "@/lib/csv";
 import { requireAdmin } from "@/lib/dal";
 import { getResults, listEditions, type EditionListItem } from "@/lib/queries";
 import type { VotingStatus } from "@/lib/types";
@@ -18,7 +22,10 @@ import { cn } from "@/lib/utils";
 // Área restrita: dispensa a validação de navegação instantânea (ver docs/SPEC.md).
 export const instant = false;
 
-const statuses: Record<VotingStatus, { title: string; help: string; dot: string }> = {
+const statuses: Record<
+  VotingStatus,
+  { title: string; help: string; dot: string }
+> = {
   draft: {
     title: "Votação em rascunho",
     help: "O público vê que a votação ainda não começou.",
@@ -48,6 +55,8 @@ async function Overview() {
   await requireAdmin("/admin");
   const [editions, results] = await Promise.all([listEditions(), getResults()]);
   const edition = editions.find((item) => item.isActive);
+  // Gerado no servidor (não no cliente) para evitar divergência de hidratação.
+  const generatedAt = new Date();
 
   if (!edition) {
     return (
@@ -66,7 +75,11 @@ async function Overview() {
     { label: "Categorias", value: edition.categoryCount },
     {
       label: "Indicações",
-      value: results?.categories.reduce((sum, category) => sum + category.rows.length, 0) ?? 0,
+      value:
+        results?.categories.reduce(
+          (sum, category) => sum + category.rows.length,
+          0,
+        ) ?? 0,
     },
     { label: "Votos", value: edition.voteCount },
   ];
@@ -79,7 +92,11 @@ async function Overview() {
             // Para o cliente vão só as linhas de texto da planilha.
             <CsvPreview
               fileName={resultsFileName(results.edition)}
-              groups={buildResultsGroups(results.edition, results.categories)}
+              groups={buildResultsGroups(
+                results.edition,
+                results.categories,
+                generatedAt,
+              )}
               status={results.edition.votingStatus}
             />
           )}
@@ -95,13 +112,19 @@ async function Overview() {
         </div>
       </PageHeader>
 
-      <VotingCard edition={edition} />
+      <VotingCard
+        edition={edition}
+        results={results}
+        generatedAt={formatGeneratedAtLong(generatedAt)}
+      />
 
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
         {stats.map(({ label, value }) => (
           <div key={label} className="rounded-xl bg-card p-4.5">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="mt-1.5 text-[2.125rem] leading-tight font-black text-primary">{value}</dd>
+            <dd className="mt-1.5 text-[2.125rem] leading-tight font-black text-primary">
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -111,26 +134,51 @@ async function Overview() {
   );
 }
 
-function VotingCard({ edition }: { edition: EditionListItem }) {
+function VotingCard({
+  edition,
+  results,
+  generatedAt,
+}: {
+  edition: EditionListItem;
+  generatedAt: string;
+  results: Awaited<ReturnType<typeof getResults>>;
+}) {
   const status = edition.votingStatus;
   const { title, help, dot } = statuses[status];
-  const change = (value: VotingStatus) => setVotingStatus.bind(null, edition.id, value);
+  const change = (value: VotingStatus) =>
+    setVotingStatus.bind(null, edition.id, value);
 
   return (
     <section className="flex flex-wrap items-center justify-between gap-5 rounded-xl bg-card p-6">
       <div>
         <h2 className="flex items-center gap-2.5 text-[1.375rem] font-black">
-          <span aria-hidden className={cn("size-3 shrink-0 rounded-full", dot)} />
+          <span
+            aria-hidden
+            className={cn("size-3 shrink-0 rounded-full", dot)}
+          />
           {title}
         </h2>
         <p className="mt-1.5 text-muted-foreground">{help}</p>
-        <Link href="/resultados" className="mt-1 flex min-h-11 items-center text-primary underline">
-          {status === "closed" ? "Ver resultados" : "Ver resultados parciais"}
-        </Link>
+        {results && (
+          <ResultsDialog
+            results={results}
+            status={status}
+            generatedAt={generatedAt}
+          />
+        )}
       </div>
-      <div role="group" aria-label="Status da votação" className="flex flex-wrap gap-2.5">
+      <div
+        role="group"
+        aria-label="Status da votação"
+        className="flex flex-wrap gap-2.5"
+      >
         {status !== "draft" && (
-          <ActionButton key="draft" variant="outline" size="xl" action={change("draft")}>
+          <ActionButton
+            key="draft"
+            variant="outline"
+            size="xl"
+            action={change("draft")}
+          >
             Voltar a rascunho
           </ActionButton>
         )}

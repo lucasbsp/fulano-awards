@@ -19,15 +19,20 @@ describe("formatPercent", () => {
 });
 
 describe("escapeCsvCell", () => {
-  it.each(["=1+1", "+55", "-2", "@cmd", "\tx"])("neutraliza fórmula em %j", (value) => {
-    expect(escapeCsvCell(value)).toBe(`'${value}`);
-  });
+  it.each(["=1+1", "+55", "-2", "@cmd", "\tx"])(
+    "neutraliza fórmula em %j",
+    (value) => {
+      expect(escapeCsvCell(value)).toBe(`'${value}`);
+    },
+  );
 
   it("coloca aspas quando há separador, aspas ou quebra de linha", () => {
     expect(escapeCsvCell("a;b")).toBe('"a;b"');
     expect(escapeCsvCell('o "melhor"')).toBe('"o ""melhor"""');
     expect(escapeCsvCell("a\nb")).toBe('"a\nb"');
-    expect(escapeCsvCell('=HYPERLINK("x";"y")')).toBe(`"'=HYPERLINK(""x"";""y"")"`);
+    expect(escapeCsvCell('=HYPERLINK("x";"y")')).toBe(
+      `"'=HYPERLINK(""x"";""y"")"`,
+    );
   });
 
   it("não altera texto comum", () => {
@@ -46,7 +51,14 @@ describe("buildCsv", () => {
   });
 });
 
-const edition = { name: "Fulano Awards", year: 2026 };
+const edition = {
+  name: "Fulano Awards",
+  year: 2026,
+  votingStatus: "open" as const,
+};
+const closedEdition = { ...edition, votingStatus: "closed" as const };
+// 01/12/2026 15:30 UTC = 12:30 em Brasília
+const at = new Date("2026-12-01T15:30:00Z");
 const row = { imageUrl: "", isWinner: false };
 const categories = [
   {
@@ -54,7 +66,14 @@ const categories = [
     name: "Jogo do Ano",
     totalVotes: 3,
     rows: [
-      { ...row, gameId: 1, name: "Hades", votes: 3, percent: 100, isWinner: true },
+      {
+        ...row,
+        gameId: 1,
+        name: "Hades",
+        votes: 3,
+        percent: 100,
+        isWinner: true,
+      },
       { ...row, gameId: 2, name: "=Celeste", votes: 0, percent: 0 },
     ],
   },
@@ -63,28 +82,52 @@ const categories = [
 
 describe("buildResultsGroups", () => {
   it("agrupa por categoria, sem o apóstrofo do arquivo e sem grupos vazios", () => {
-    expect(buildResultsGroups(edition, categories)).toEqual([
+    expect(buildResultsGroups(edition, categories, at)).toEqual([
       [
-        ["Fulano Awards", "2026", "Jogo do Ano", "Hades", "3", "100,0"],
-        ["Fulano Awards", "2026", "Jogo do Ano", "=Celeste", "0", "0,0"],
+        [
+          "Fulano Awards",
+          "2026",
+          "Jogo do Ano",
+          "Hades",
+          "3",
+          "100,0",
+          "Parcial",
+          "01/12/2026 12:30",
+        ],
+        [
+          "Fulano Awards",
+          "2026",
+          "Jogo do Ano",
+          "=Celeste",
+          "0",
+          "0,0",
+          "Parcial",
+          "01/12/2026 12:30",
+        ],
       ],
     ]);
   });
 });
 
 describe("buildResultsCsv", () => {
+  const header = `${BOM}Edição;Ano;Categoria;Jogo;Votos;Percentual;Situação;Gerado em\r\n`;
+
   it("gera uma linha por jogo, inclusive sem votos", () => {
-    expect(buildResultsCsv(edition, categories)).toBe(
-      `${BOM}Edição;Ano;Categoria;Jogo;Votos;Percentual\r\n` +
-        "Fulano Awards;2026;Jogo do Ano;Hades;3;100,0\r\n" +
-        "Fulano Awards;2026;Jogo do Ano;'=Celeste;0;0,0\r\n",
+    expect(buildResultsCsv(edition, categories, at)).toBe(
+      header +
+        "Fulano Awards;2026;Jogo do Ano;Hades;3;100,0;Parcial;01/12/2026 12:30\r\n" +
+        "Fulano Awards;2026;Jogo do Ano;'=Celeste;0;0,0;Parcial;01/12/2026 12:30\r\n",
+    );
+  });
+
+  it("votação encerrada marca a situação como Encerrada", () => {
+    expect(buildResultsCsv(closedEdition, categories, at)).toContain(
+      ";Encerrada;01/12/2026 12:30\r\n",
     );
   });
 
   it("sem indicados, gera só o cabeçalho", () => {
-    expect(buildResultsCsv(edition, [])).toBe(
-      `${BOM}Edição;Ano;Categoria;Jogo;Votos;Percentual\r\n`,
-    );
+    expect(buildResultsCsv(edition, [], at)).toBe(header);
   });
 });
 
@@ -93,7 +136,18 @@ describe("resultsFileName", () => {
     ["Fulano Awards", "fulano-awards-2026-resultados.csv"],
     ["Prêmio Fulano 2026", "premio-fulano-2026-resultados.csv"],
     ["!!!", "edicao-2026-resultados.csv"],
-  ])("monta o nome a partir de %j", (name, expected) => {
-    expect(resultsFileName({ name, year: 2026 })).toBe(expected);
+  ])("monta o nome a partir de %j quando encerrada", (name, expected) => {
+    expect(resultsFileName({ name, year: 2026, votingStatus: "closed" })).toBe(
+      expected,
+    );
   });
+
+  it.each(["draft", "open"] as const)(
+    "ganha o prefixo parcial- em %s",
+    (votingStatus) => {
+      expect(
+        resultsFileName({ name: "Fulano Awards", year: 2026, votingStatus }),
+      ).toBe("parcial-fulano-awards-2026-resultados.csv");
+    },
+  );
 });

@@ -20,12 +20,61 @@ export function escapeCsvCell(value: string): string {
 
 /** CSV para Excel em PT-BR: BOM, separador `;` e CRLF. */
 export function buildCsv(rows: string[][]): string {
-  return BOM + rows.map((row) => `${row.map(escapeCsvCell).join(";")}\r\n`).join("");
+  return (
+    BOM + rows.map((row) => `${row.map(escapeCsvCell).join(";")}\r\n`).join("")
+  );
 }
 
-export const RESULTS_HEADER = ["Edição", "Ano", "Categoria", "Jogo", "Votos", "Percentual"];
+export const RESULTS_HEADER = [
+  "Edição",
+  "Ano",
+  "Categoria",
+  "Jogo",
+  "Votos",
+  "Percentual",
+  "Situação",
+  "Gerado em",
+];
 
-type ResultsEdition = Pick<EditionDTO, "name" | "year">;
+type ResultsEdition = Pick<EditionDTO, "name" | "year" | "votingStatus">;
+
+const TIME_ZONE = "America/Sao_Paulo";
+
+/** Data e hora no fuso de Brasília, separadas: DD/MM/AAAA e HH:mm. */
+export function formatDateTimeParts(date: Date): {
+  date: string;
+  time: string;
+} {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("pt-BR", {
+      timeZone: TIME_ZONE,
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(date)
+      .map(({ type, value }) => [type, value]),
+  );
+  return {
+    date: `${parts.day}/${parts.month}/${parts.year}`,
+    time: `${parts.hour}:${parts.minute}`,
+  };
+}
+
+/** "DD/MM/AAAA HH:mm" (planilha). */
+export function formatGeneratedAt(date: Date): string {
+  const { date: day, time } = formatDateTimeParts(date);
+  return `${day} ${time}`;
+}
+
+/** "DD/MM/AAAA às HH:mm" (textos da tela). */
+export function formatGeneratedAtLong(date: Date): string {
+  const { date: day, time } = formatDateTimeParts(date);
+  return `${day} às ${time}`;
+}
 
 /**
  * Linhas da planilha (sem o cabeçalho), agrupadas por categoria. São a fonte do
@@ -34,7 +83,10 @@ type ResultsEdition = Pick<EditionDTO, "name" | "year">;
 export function buildResultsGroups(
   edition: ResultsEdition,
   categories: CategoryResultDTO[],
+  generatedAt: Date,
 ): string[][][] {
+  const situation = edition.votingStatus === "closed" ? "Encerrada" : "Parcial";
+  const generated = formatGeneratedAt(generatedAt);
   return categories
     .filter((category) => category.rows.length > 0)
     .map((category) =>
@@ -45,18 +97,32 @@ export function buildResultsGroups(
         row.name,
         String(row.votes),
         formatPercent(row.percent),
+        situation,
+        generated,
       ]),
     );
 }
 
-export function buildResultsCsv(edition: ResultsEdition, categories: CategoryResultDTO[]): string {
-  return buildCsv([RESULTS_HEADER, ...buildResultsGroups(edition, categories).flat()]);
+export function buildResultsCsv(
+  edition: ResultsEdition,
+  categories: CategoryResultDTO[],
+  generatedAt: Date = new Date(),
+): string {
+  return buildCsv([
+    RESULTS_HEADER,
+    ...buildResultsGroups(edition, categories, generatedAt).flat(),
+  ]);
 }
 
-/** Nome do arquivo baixado. */
-export function resultsFileName({ name, year }: ResultsEdition): string {
+/** Nome do arquivo baixado; ganha o prefixo "parcial-" enquanto a votação não foi encerrada. */
+export function resultsFileName({
+  name,
+  year,
+  votingStatus,
+}: ResultsEdition): string {
   const slug = slugify(name) || "edicao";
   // Não repete o ano quando o nome da edição já termina com ele.
   const baseName = slug.endsWith(String(year)) ? slug : `${slug}-${year}`;
-  return `${baseName}-resultados.csv`;
+  const prefix = votingStatus === "closed" ? "" : "parcial-";
+  return `${prefix}${baseName}-resultados.csv`;
 }
