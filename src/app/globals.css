@@ -207,4 +207,13 @@
   html {
     @apply font-sans;
   }
+  /* O Tailwind 4 deixa os botões com a seta; controles clicáveis ganham a mãozinha.
+     Utilidades (cursor-default, cursor-grab) e regras fora de @layer continuam vencendo. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="combobox"]:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
 }
