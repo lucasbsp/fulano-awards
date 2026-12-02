@@ -19,7 +19,7 @@ type Props = {
   /** Cor digitada; `null` = padrão. */
   primaryColor: string | null;
   logoUrl: string | null;
-  edition: Pick<EditionDTO, "name" | "year" | "votingStatus" | "accentColor" | "bannerUrl"> | null;
+  edition: Pick<EditionDTO, "name" | "year" | "votingStatus" | "accentColor" | "bannerColor" | "bannerUrl"> | null;
   device: PreviewDevice;
 };
 
@@ -86,9 +86,10 @@ function Hero({ edition }: { edition: Props["edition"] }) {
     );
   }
 
-  const { name, year, votingStatus, accentColor, bannerUrl } = edition;
+  const { name, year, votingStatus, accentColor, bannerColor, bannerUrl } = edition;
   const tones = editionTones(accentColor);
   const style = {
+    backgroundColor: bannerColor ?? DEFAULT_PRIMARY_COLOR,
     "--edition": tones.fill,
     "--edition-outline": tones.outline,
     "--edition-label": tones.label,
@@ -96,7 +97,7 @@ function Hero({ edition }: { edition: Props["edition"] }) {
 
   return (
     <div
-      className="relative isolate overflow-hidden bg-primary px-4 py-9 text-center @md:py-12"
+      className="relative isolate overflow-hidden px-4 py-9 text-center @md:py-12"
       style={style}
     >
       {bannerUrl && (

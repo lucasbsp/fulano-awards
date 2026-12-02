@@ -56,24 +56,12 @@ async function HeaderContent() {
     );
   }
 
-  // Visitante: marca centralizada.
-  if (!viewer) {
-    return (
-      <div className="grid min-h-18 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-3 px-4 py-2 sm:px-8">
-        <span />
-        <Brand className="justify-center text-center sm:text-[1.375rem] sm:tracking-[0.14em]" />
-        <div className="justify-self-end">
-          <SignInLink />
-        </div>
-      </div>
-    );
-  }
-
+  // Marca sempre à esquerda; à direita, o botão Entrar ou a conta.
   return (
     <div className="flex min-h-18 items-center justify-between gap-4 px-4 py-2 sm:px-8">
       <Brand />
       <div className="flex items-center gap-2">
-        <Account viewer={viewer} />
+        {viewer ? <Account viewer={viewer} /> : <SignInLink />}
       </div>
     </div>
   );

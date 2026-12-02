@@ -12,12 +12,11 @@ import { IdentityPreview, type PreviewDevice } from "@/components/admin/identity
 import { ImageField } from "@/components/admin/image-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DEFAULT_ACCENT_COLOR, DEFAULT_PRIMARY_COLOR } from "@/lib/colors";
+import { DEFAULT_PRIMARY_COLOR } from "@/lib/colors";
 import { MAX_COVER_BYTES } from "@/lib/cover";
 import { TOTAL_FILES_MESSAGE, totalFileBytes } from "@/lib/image-input";
 import { DEFAULT_SITE_NAME, MAX_SITE_NAME_LENGTH } from "@/lib/site";
 import type { EditionDTO, FormState } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 type Settings = {
   siteName: string | null;
@@ -43,7 +42,7 @@ export function IdentityForm({ settings, edition }: Props) {
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   return (
     <Fields
-      key={`${bfcacheId}:${resets}:${JSON.stringify([settings, edition])}`}
+      key={`${bfcacheId}:${resets}:${JSON.stringify(settings)}`}
       settings={settings}
       edition={edition}
       device={device}
@@ -67,8 +66,6 @@ function Fields({
   const [siteName, setSiteName] = useState(settings.siteName ?? "");
   const [primaryColor, setPrimaryColor] = useState(settings.primaryColor);
   const [logoUrl, setLogoUrl] = useState(settings.logoUrl);
-  const [accentColor, setAccentColor] = useState(edition?.accentColor ?? null);
-  const [bannerUrl, setBannerUrl] = useState(edition?.bannerUrl ?? null);
   const [sizeError, setSizeError] = useState<string>();
   const [state, formAction, pending] = useActionState(
     async (prev: FormState, formData: FormData) => {
@@ -139,39 +136,13 @@ function Fields({
             onPreviewChange={setLogoUrl}
           />
 
-          <h2 className={cn(sectionTitle, "border-t pt-5")}>Edição ativa</h2>
-          {edition ? (
-            <>
-              <input type="hidden" name="editionId" value={edition.id} />
-              <ColorField
-                id="site-edition-color"
-                name="accentColor"
-                label="Cor da edição"
-                value={edition.accentColor}
-                defaultColor={DEFAULT_ACCENT_COLOR}
-                error={errors.accentColor}
-                onValueChange={setAccentColor}
-              />
-              <ImageField
-                name="banner"
-                label="Banner"
-                sizeHint="1920×480"
-                currentUrl={edition.bannerUrl}
-                recommendation="Deixe o importante no centro: o celular corta as laterais."
-                previewClassName="aspect-[4/1] w-full object-cover"
-                error={errors.banner}
-                onPreviewChange={setBannerUrl}
-              />
-            </>
-          ) : (
-            <p>
-              Nenhuma edição ativa.{" "}
-              <Link href="/admin" className="underline">
-                Crie ou ative uma na Visão geral
-              </Link>
-              .
-            </p>
-          )}
+          <p className="text-muted-foreground">
+            A cor do título e o banner da edição ficam em{" "}
+            <Link href="/admin" className="underline">
+              Visão geral → Editar
+            </Link>
+            , na tabela de edições.
+          </p>
 
           <FieldError message={state.ok ? undefined : state.message} />
           <FieldError message={sizeError} />
@@ -179,13 +150,13 @@ function Fields({
             <ConfirmAction
               label="Restaurar padrão"
               title="Restaurar o padrão?"
-              description="O título, a cor primária, o logotipo e a cor e o banner da edição ativa voltam ao original. Imagens enviadas por upload são apagadas."
+              description="O título, a cor primária e o logotipo voltam ao original. O logotipo enviado por upload é apagado."
               confirmLabel="Restaurar"
               variant="link"
               size="xl"
               triggerClassName="px-1 font-normal text-muted-foreground underline"
               action={async () => {
-                const result = await resetIdentity(edition?.id ?? null);
+                const result = await resetIdentity();
                 if (result.ok) {
                   toast.success("Padrão restaurado.");
                   onReset();
@@ -228,7 +199,7 @@ function Fields({
           title={siteName.trim() || DEFAULT_SITE_NAME}
           primaryColor={primaryColor}
           logoUrl={logoUrl}
-          edition={edition && { ...edition, accentColor, bannerUrl }}
+          edition={edition}
           device={device}
         />
       </section>

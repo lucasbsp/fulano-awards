@@ -10,7 +10,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getViewer } from "@/lib/dal";
-import { getActiveCatalog, getActiveEdition, getSiteSettings } from "@/lib/queries";
+import {
+  getActiveCatalog,
+  getActiveEdition,
+  getSiteSettings,
+} from "@/lib/queries";
 import { DEFAULT_SITE_NAME } from "@/lib/site";
 import type { CatalogDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -20,11 +24,16 @@ export const metadata: Metadata = { title: "Entrar" };
 
 const errorMessages: Record<string, string> = {
   AccessDenied: "Acesso negado. Use uma conta Google com e-mail verificado.",
-  OAuthAccountNotLinked: "Este e-mail já foi usado com outro método de entrada.",
+  OAuthAccountNotLinked:
+    "Este e-mail já foi usado com outro método de entrada.",
   CredentialsSignin: "E-mail inválido.",
 };
 
-const chips = ["1 voto por categoria", "Pode trocar", "Resultado no encerramento"];
+const chips = [
+  "1 voto por categoria",
+  "Pode trocar",
+  "Resultado no encerramento",
+];
 
 const pill = "h-13 w-full rounded-full text-base";
 
@@ -56,26 +65,45 @@ export default function SignInPage({ searchParams }: PageProps<"/entrar">) {
 function SignInBand({
   neutral,
   accentColor = null,
+  bannerColor = null,
   bannerUrl = null,
   children,
 }: {
   neutral?: boolean;
   accentColor?: string | null;
+  bannerColor?: string | null;
   bannerUrl?: string | null;
   children: React.ReactNode;
 }) {
   return (
-    <HeroFrame narrow neutral={neutral} accentColor={accentColor} bannerUrl={bannerUrl} className="px-5 py-11">
-      <HeroTitle className="text-3xl wrap-anywhere sm:text-4xl">{children}</HeroTitle>
+    <HeroFrame
+      narrow
+      neutral={neutral}
+      accentColor={accentColor}
+      bannerColor={bannerColor}
+      bannerUrl={bannerUrl}
+      className="px-5 py-11"
+    >
+      <HeroTitle className="text-3xl wrap-anywhere sm:text-4xl">
+        {children}
+      </HeroTitle>
     </HeroFrame>
   );
 }
 
 async function SiteBand() {
-  const [{ siteName }, edition] = await Promise.all([getSiteSettings(), getActiveEdition()]);
+  const [{ siteName }, edition] = await Promise.all([
+    getSiteSettings(),
+    getActiveEdition(),
+  ]);
 
   return (
-    <SignInBand neutral={!edition} accentColor={edition?.accentColor} bannerUrl={edition?.bannerUrl}>
+    <SignInBand
+      neutral={!edition}
+      accentColor={edition?.accentColor}
+      bannerColor={edition?.bannerColor}
+      bannerUrl={edition?.bannerUrl}
+    >
       {siteName}
     </SignInBand>
   );
@@ -119,14 +147,18 @@ function Invitation({ catalog }: { catalog: CatalogDTO }) {
       return (
         <>
           Entre para votar em{" "}
-          <strong>{plural(catalog.categories.length, "categoria", "categorias")}</strong>. A votação
-          está aberta.
+          <strong>
+            {plural(catalog.categories.length, "categoria", "categorias")}
+          </strong>
+          . A votação está aberta.
         </>
       );
   }
 }
 
-async function SignInOptions({ searchParams }: Pick<PageProps<"/entrar">, "searchParams">) {
+async function SignInOptions({
+  searchParams,
+}: Pick<PageProps<"/entrar">, "searchParams">) {
   const params = await searchParams;
   const callbackUrl = safeCallbackUrl(params.callbackUrl);
   const error = typeof params.error === "string" ? params.error : null;
@@ -138,9 +170,13 @@ async function SignInOptions({ searchParams }: Pick<PageProps<"/entrar">, "searc
     return (
       <div className="flex w-full flex-col gap-3">
         <p className="mb-3 text-lg wrap-anywhere">
-          Você já está conectado como <strong>{viewer.email ?? viewer.name}</strong>.
+          Você já está conectado como{" "}
+          <strong>{viewer.email ?? viewer.name}</strong>.
         </p>
-        <Link href={callbackUrl} className={cn(buttonVariants({ size: "xl" }), pill)}>
+        <Link
+          href={callbackUrl}
+          className={cn(buttonVariants({ size: "xl" }), pill)}
+        >
           Continuar
         </Link>
         <form action={signOutAction}>
@@ -183,7 +219,10 @@ async function SignInOptions({ searchParams }: Pick<PageProps<"/entrar">, "searc
       )}
 
       {dev && (
-        <form action={signInDev} className="flex w-full flex-col gap-2 text-left">
+        <form
+          action={signInDev}
+          className="flex w-full flex-col gap-2 text-left"
+        >
           <input type="hidden" name="callbackUrl" value={callbackUrl} />
           <Label htmlFor="email">E-mail (somente desenvolvimento)</Label>
           <Input
@@ -194,7 +233,12 @@ async function SignInOptions({ searchParams }: Pick<PageProps<"/entrar">, "searc
             required
             className="h-11"
           />
-          <Button type="submit" variant="outline" size="xl" className="rounded-full">
+          <Button
+            type="submit"
+            variant="outline"
+            size="xl"
+            className="rounded-full"
+          >
             Entrar como desenvolvedor
           </Button>
         </form>
@@ -215,12 +259,18 @@ async function SignInOptions({ searchParams }: Pick<PageProps<"/entrar">, "searc
 
       <p className="text-[0.8125rem] leading-normal text-pretty text-muted-foreground">
         Do Google usamos só nome, e-mail e foto.{" "}
-        <Link href="/privacidade" className="whitespace-nowrap underline underline-offset-4">
+        <Link
+          href="/privacidade"
+          className="whitespace-nowrap underline underline-offset-4"
+        >
           Política de privacidade
         </Link>
       </p>
 
-      <Link href="/" className="flex min-h-11 items-center text-primary underline">
+      <Link
+        href="/"
+        className="flex min-h-11 items-center text-primary underline"
+      >
         Ver os indicados sem entrar
       </Link>
     </div>

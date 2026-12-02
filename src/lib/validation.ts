@@ -61,11 +61,8 @@ export const siteSettingsSchema = z.object({
   primaryColor: optionalColor,
 });
 
-/** Página de identidade visual: site e, se houver, a edição ativa. */
-export const identitySchema = siteSettingsSchema.extend({
-  editionId: optionalId,
-  accentColor: optionalColor,
-});
+/** Página de identidade visual: só o site (cor e banner da edição ficam em Edições). */
+export const identitySchema = siteSettingsSchema;
 
 /** Página de privacidade: e-mail vazio e texto vazio ou padrão viram `null`. */
 export const privacySchema = z.object({
@@ -103,6 +100,7 @@ export const editionSchema = z.object({
     .min(2000, { error: "Informe um ano a partir de 2000." })
     .max(2100, { error: "Informe um ano até 2100." }),
   accentColor: optionalColor,
+  bannerColor: optionalColor,
 });
 
 export const categorySchema = z.object({

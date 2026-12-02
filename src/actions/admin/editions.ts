@@ -28,6 +28,7 @@ function parseEdition(formData: FormData) {
     name: textField(formData, "name"),
     year: textField(formData, "year") || undefined,
     accentColor: textField(formData, "accentColor"),
+    bannerColor: textField(formData, "bannerColor"),
   });
 }
 
@@ -36,12 +37,19 @@ export async function createEdition(_prev: FormState, formData: FormData): Promi
   await requireAdmin("/admin");
   const parsed = parseEdition(formData);
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
-  const { name, year, accentColor } = parsed.data;
+  const { name, year, accentColor, bannerColor } = parsed.data;
 
   const db = await getDb();
   const banner = await resolveImage(formData, "banner", null, "banners");
   if (!banner.ok) return { fieldErrors: { banner: banner.message } };
-  const values = { name, year, accentColor, bannerUrl: banner.url };
+  // A cor do banner só vale sem imagem.
+  const values = {
+    name,
+    year,
+    accentColor,
+    bannerColor: banner.url ? null : bannerColor,
+    bannerUrl: banner.url,
+  };
 
   const [active] = await db
     .select({ id: editions.id })
@@ -70,12 +78,12 @@ export async function updateEdition(_prev: FormState, formData: FormData): Promi
   await requireAdmin("/admin");
   const parsed = parseEdition(formData);
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
-  const { id, name, year, accentColor } = parsed.data;
+  const { id, name, year, accentColor, bannerColor } = parsed.data;
   if (!id) return { message: "Edição não encontrada." };
 
   const db = await getDb();
   const [current] = await db
-    .select({ bannerUrl: editions.bannerUrl })
+    .select({ bannerUrl: editions.bannerUrl, bannerColor: editions.bannerColor })
     .from(editions)
     .where(eq(editions.id, id));
   if (!current) return { message: "Edição não encontrada." };
@@ -86,7 +94,14 @@ export async function updateEdition(_prev: FormState, formData: FormData): Promi
   try {
     const updated = await db
       .update(editions)
-      .set({ name, year, accentColor, bannerUrl: banner.url })
+      .set({
+        name,
+        year,
+        accentColor,
+        // Com imagem, a cor salva fica como está; sem imagem, vale a enviada.
+        bannerColor: banner.url ? current.bannerColor : bannerColor,
+        bannerUrl: banner.url,
+      })
       .where(eq(editions.id, id))
       .returning({ id: editions.id });
     if (updated.length === 0) {

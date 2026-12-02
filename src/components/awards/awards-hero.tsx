@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { editionTones } from "@/lib/colors";
+import { DEFAULT_PRIMARY_COLOR, editionTones } from "@/lib/colors";
 import type { CatalogDTO, VotingStatus } from "@/lib/types";
 
 const statusLabels: Record<VotingStatus, string> = {
@@ -35,6 +35,8 @@ const neutralTones = { fill: "#fff1c7", outline: "#5a3d00", label: "#3a2800" };
 type HeroFrameProps = {
   neutral?: boolean;
   accentColor: string | null;
+  /** Fundo sem imagem; `null` = cor padrão fixa (não acompanha a primária). */
+  bannerColor: string | null;
   bannerUrl: string | null;
   as?: "header" | "div";
   /** Faixa estreita (cartão de entrada): menos enfeites. */
@@ -47,6 +49,7 @@ type HeroFrameProps = {
 export function HeroFrame({
   neutral = false,
   accentColor,
+  bannerColor,
   bannerUrl,
   as: Tag = "div",
   narrow = false,
@@ -57,6 +60,9 @@ export function HeroFrame({
   // Sem edição os enfeites de destaque usam a cor primária.
   const accentFill = neutral ? "var(--primary)" : tones.fill;
   const style = {
+    backgroundColor: neutral
+      ? "var(--primary)"
+      : (bannerColor ?? DEFAULT_PRIMARY_COLOR),
     "--edition": tones.fill,
     "--edition-outline": tones.outline,
     "--edition-label": tones.label,
@@ -64,7 +70,7 @@ export function HeroFrame({
 
   return (
     <Tag
-      className={`relative isolate overflow-hidden bg-primary text-center ${className}`}
+      className={`relative isolate overflow-hidden text-center ${className}`}
       style={style}
     >
       {bannerUrl ? (
@@ -97,7 +103,9 @@ export function HeroFrame({
               <path
                 key={`${item.x}-${item.y}`}
                 d={item.d}
-                style={{ fill: item.fill === "accent" ? accentFill : item.fill }}
+                style={{
+                  fill: item.fill === "accent" ? accentFill : item.fill,
+                }}
                 stroke={tones.outline}
                 strokeWidth={2}
                 transform={`translate(${item.x} ${item.y}) rotate(${item.r}) scale(${item.s})`}
@@ -111,7 +119,13 @@ export function HeroFrame({
 }
 
 /** Título 3D. Só dentro de `HeroFrame`; o tamanho vem de quem usa. */
-export function HeroTitle({ className, children }: { className: string; children: ReactNode }) {
+export function HeroTitle({
+  className,
+  children,
+}: {
+  className: string;
+  children: ReactNode;
+}) {
   return (
     <h1
       className={`mx-auto max-w-3xl leading-none font-black text-balance text-(--edition) uppercase [-webkit-text-stroke:3px_var(--edition-outline)] [paint-order:stroke_fill] [text-shadow:2px_2px_0_var(--edition-outline),4px_4px_0_var(--edition-outline),6px_6px_0_var(--edition-outline)] ${className}`}
@@ -127,19 +141,30 @@ type HeroProps = {
   /** Texto do selo abaixo do título. */
   label: string;
   accentColor?: string | null;
+  bannerColor?: string | null;
   bannerUrl?: string | null;
 };
 
-export function Hero({ title, label, neutral, accentColor = null, bannerUrl = null }: HeroProps) {
+export function Hero({
+  title,
+  label,
+  neutral,
+  accentColor = null,
+  bannerColor = null,
+  bannerUrl = null,
+}: HeroProps) {
   return (
     <HeroFrame
       as="header"
       neutral={neutral}
       accentColor={accentColor}
+      bannerColor={bannerColor}
       bannerUrl={bannerUrl}
       className="px-4 py-12 sm:py-20"
     >
-      <HeroTitle className="text-4xl break-words sm:text-6xl">{title}</HeroTitle>
+      <HeroTitle className="text-4xl break-words sm:text-6xl">
+        {title}
+      </HeroTitle>
       <p className="awards-3d mx-auto mt-6 w-fit border-2 border-(--edition-outline) bg-(--edition) px-6 py-3 text-base font-bold tracking-widest text-(--edition-label) uppercase [--edge:var(--edition-outline)] sm:text-xl">
         {label}
       </p>
@@ -147,8 +172,13 @@ export function Hero({ title, label, neutral, accentColor = null, bannerUrl = nu
   );
 }
 
-export function AwardsHero({ edition }: { edition: NonNullable<CatalogDTO>["edition"] }) {
-  const { name, year, votingStatus, accentColor, bannerUrl } = edition;
+export function AwardsHero({
+  edition,
+}: {
+  edition: NonNullable<CatalogDTO>["edition"];
+}) {
+  const { name, year, votingStatus, accentColor, bannerColor, bannerUrl } =
+    edition;
   const title = name.trim().endsWith(String(year)) ? name : `${name} ${year}`;
 
   return (
@@ -156,6 +186,7 @@ export function AwardsHero({ edition }: { edition: NonNullable<CatalogDTO>["edit
       title={title}
       label={statusLabels[votingStatus]}
       accentColor={accentColor}
+      bannerColor={bannerColor}
       bannerUrl={bannerUrl}
     />
   );
@@ -169,7 +200,13 @@ type NoticeProps = {
   total: number;
 };
 
-function progressText({ status, signedIn, voted, skipped, total }: NoticeProps): string {
+function progressText({
+  status,
+  signedIn,
+  voted,
+  skipped,
+  total,
+}: NoticeProps): string {
   if (signedIn) {
     const progress = `Você votou em ${voted} de ${total} ${total === 1 ? "categoria" : "categorias"}`;
     if (skipped === 0) return progress;
@@ -197,12 +234,18 @@ export function AwardsNotice(props: NoticeProps) {
         {props.status === "closed" ? (
           <p>
             A votação foi encerrada.{" "}
-            <Link href="/resultados" className="underline underline-offset-4 hover:text-white">
+            <Link
+              href="/resultados"
+              className="underline underline-offset-4 hover:text-white"
+            >
               Ver os resultados
             </Link>
           </p>
         ) : (
-          <p>Escolha o seu favorito em cada categoria. Dá para trocar o voto até o encerramento.</p>
+          <p>
+            Escolha o seu favorito em cada categoria. Dá para trocar o voto até
+            o encerramento.
+          </p>
         )}
       </NoticeBox>
       <div className="mt-8 flex flex-col items-center gap-4 text-center text-xl text-primary sm:flex-row sm:justify-between sm:text-left">

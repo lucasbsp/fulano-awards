@@ -8,7 +8,7 @@ Votação de jogos por categoria. Caseiro, grátis, sem manutenção, 100% PT-BR
 - Resultados (total de votos e %) só para admin até a votação ser `closed`; depois são públicos. Empatados são todos vencedores.
 - Admin (e-mails em `ADMIN_EMAILS`): CRUD de edições, categorias e jogos; muda status; exporta CSV.
 - Categorias do jogo são opcionais (0 ou mais); sem categoria na edição ativa ele não aparece na home, nos resultados nem no CSV. Link da Steam é opcional.
-- Identidade visual (admin): título, cor primária e logotipo do site; cor e banner por edição; cor e imagem por categoria. Campo vazio (nulo) = visual padrão.
+- Identidade visual (admin): título, cor primária e logotipo do site; cor e banner por edição (em Edições); cor e imagem por categoria. Campo vazio (nulo) = visual padrão.
 - Política de privacidade (admin): e-mail de contato e texto próprios; nenhum e-mail fica no código.
 - UI mostra só a edição ativa. Status `draft` (padrão): público vê "A votação ainda não começou". Sem edição ativa, a home anuncia a próxima.
 
@@ -43,7 +43,7 @@ Scripts: `db:generate`, `db:migrate`, `db:studio`, `db:seed` (`tsx scripts/seed.
 - `games(id identity, name, description?, steamUrl?, steamAppId int unique?, imageUrl not null, createdAt, updatedAt)`.
 - `siteSettings(id int PK default 1 check id = 1, siteName?, primaryColor?, logoUrl?, updatedAt)`: uma linha; salvar com um único `insert ... onConflictDoUpdate`.
 - `privacySettings(id int PK default 1 check id = 1, contactEmail?, body?, updatedAt)` (migration 0004): uma linha; `body` nulo = texto padrão.
-- Visual opcional: `editions.accentColor?`, `editions.bannerUrl?`, `categories.color?`, `categories.imageUrl?`, `categories.bannerUrl?` (migration 0002), `categories.bannerRepeat boolean not null default false` (migration 0003).
+- Visual opcional: `editions.accentColor?`, `editions.bannerColor?` (migration 0005; fundo do banner, só sem imagem), `editions.bannerUrl?`, `categories.color?`, `categories.imageUrl?`, `categories.bannerUrl?` (migration 0002), `categories.bannerRepeat boolean not null default false` (migration 0003).
 - `categoryGames(categoryId FK cascade, gameId FK cascade, sortOrder; PK (categoryId, gameId))`.
 - `votes(userId FK cascade, categoryId, gameId, createdAt, updatedAt; PK (userId, categoryId))` + FK composta `votes_nominee_fk` (categoryId, gameId) → categoryGames, cascade.
 - Editar categorias de um jogo é **por diff** (nunca apagar e reinserir: apagaria votos). Exclusões pedem confirmação mostrando quantos votos serão apagados.
@@ -99,12 +99,12 @@ Tipos: `ActionResult<T> = {ok:true,data:T} | {ok:false,error:"unauthenticated"|"
 - Cadastro rápido: `lookupSteamGame(steamUrl)` → `ActionResult<{appId,name|null,coverUrl,duplicate}>` (duplicado não consulta a Steam; nome via `appdetails`, URL fixa com o appId, 5 s de limite, falha → null). `quickAddGame(prev,fd)` ignora `id` e `cover`, exige link Steam válido, mesmas regras de `saveGame`, sem redirect.
 - Lista de jogos: busca por nome e filtro por categoria (ou sem categoria) no navegador.
 
-- Identidade: `saveIdentity(prev,fd)` (`siteName, primaryColor, logo*` e, com `editionId`, `accentColor, banner*` da edição, só enquanto for a ativa) e `resetIdentity(editionId|null)` (zera o site e a cor e o banner da edição ativa), depois `refresh()`. A página mostra prévia ao vivo (computador/celular); o diálogo de edição da Visão geral continua. Edições recebem `accentColor, banner*`; categorias, `color, image*, banner*` (com miniatura de prévia na aba Aparência).
+- Identidade: `saveIdentity(prev,fd)` (`siteName, primaryColor, logo*`) e `resetIdentity()` (zera só o site e apaga o logotipo enviado), depois `refresh()`. A página mostra prévia ao vivo (computador/celular) da edição ativa, somente leitura; cor e banner da edição só se editam no diálogo de edição da Visão geral. Edições recebem `accentColor, bannerColor, banner*`; categorias, `color, image*, banner*` (com miniatura de prévia na aba Aparência).
 
 ## Identidade visual
 - Leitura: `getSiteSettings` (React `cache`, `await connection()`, padrão se falhar) no layout, sempre em `<Suspense>`; título da aba em `generateMetadata`. O formulário usa `getStoredSiteSettings` (falha aparece como erro, para não salvar padrão por cima). Sem `use cache`.
 - Cores: `^#[0-9a-fA-F]{6}$`, gravadas em minúsculas e conferidas de novo na leitura. A primária vira um `<style>` (`--primary`, `--primary-foreground`, `--ring`, `--chart-1`, `--sidebar-*`); o texto sobre ela é #111111 ou #ffffff, o de maior contraste. Aviso não bloqueante se o contraste com #1b1b1b for < 4,5.
-- Edição: a cor pinta título, etiqueta e enfeites rosa do topo (contorno e texto derivados). O fundo do topo segue a cor primária. Com banner, ele substitui fundo e enfeites.
+- Edição: a cor pinta título, etiqueta e enfeites rosa do topo (contorno e texto derivados). O fundo do topo usa `bannerColor` (padrão fixo `DEFAULT_PRIMARY_COLOR`, independente da cor primária do site; sem edição, a primária). Com imagem, a cor salva é preservada e ignorada. Com banner, ele substitui fundo e enfeites.
 - Categoria: a cor é a faixa externa; caixa e sombra derivadas, escurecidas até o texto branco ter contraste ≥ 7. A imagem substitui a arte na miniatura e o mosaico no carrossel; depois do voto a miniatura mostra a capa votada.
 - Banner de fundo da categoria (adicional à miniatura): na faixa externa, atrás da caixa. Substitui os enfeites; a cor do bloco fica por baixo. Preso no topo com altura fixa de 360 px (a seção fechada mede ~296 px no desktop e ~275 a 335 px em 390 px), com degradê de 64 px até a cor; abrir a seção não amplia nem desloca. Recomendado 1920×360. Pasta `banners/`. Sem banner, nada muda.
 - Opção "Repetir a imagem quando a categoria for expandida" (`bannerRepeat`, só com banner; sem banner grava false): blocos de 360 px com o mesmo enquadramento, do topo ao fim da seção, sem degradê. É um SVG com `<pattern>` e um único `<image href>` (um download, DOM constante, sem URL do usuário em CSS); o id do pattern vem de `useId`.
@@ -128,7 +128,7 @@ Tipos: `ActionResult<T> = {ok:true,data:T} | {ok:false,error:"unauthenticated"|"
 export type VotingStatus = "draft" | "open" | "closed";
 export type NomineeDTO = { id: number; name: string; imageUrl: string; steamUrl: string | null; description: string | null };
 export type CategoryDTO = { id: number; slug: string; name: string; description: string | null; color: string | null; imageUrl: string | null; bannerUrl: string | null; bannerRepeat: boolean; nominees: NomineeDTO[] };
-export type EditionDTO = { id: number; name: string; year: number; votingStatus: VotingStatus; accentColor: string | null; bannerUrl: string | null };
+export type EditionDTO = { id: number; name: string; year: number; votingStatus: VotingStatus; accentColor: string | null; bannerColor: string | null; bannerUrl: string | null };
 export type SiteSettingsDTO = { siteName: string; primaryColor: string | null; logoUrl: string | null };
 export type CatalogDTO = { edition: EditionDTO; categories: CategoryDTO[] } | null;
 export type ViewerDTO = { signedIn: false } | { signedIn: true; name: string | null; image: string | null; isAdmin: boolean; votes: Record<number, number> };

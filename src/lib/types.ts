@@ -31,6 +31,8 @@ export type EditionDTO = {
   votingStatus: VotingStatus;
   /** Visual próprio; `null` = padrão. */
   accentColor: string | null;
+  /** Fundo do banner, só sem imagem; `null` = cor padrão fixa. */
+  bannerColor: string | null;
   bannerUrl: string | null;
 };
 

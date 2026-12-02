@@ -34,6 +34,7 @@ export const mockCatalog = {
     year: 2026,
     votingStatus: "open",
     accentColor: null,
+    bannerColor: null,
     bannerUrl: null,
   },
   categories: [

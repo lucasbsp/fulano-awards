@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PRIVACY_TEXT, MAX_PRIVACY_TEXT_LENGTH } from "./privacy";
 import {
   categoryOrderSchema,
+  editionSchema,
   identitySchema,
   privacySchema,
   safeCallbackUrl,
@@ -41,20 +42,17 @@ describe("categoryOrderSchema", () => {
 });
 
 describe("identitySchema", () => {
-  const empty = { siteName: "", primaryColor: "", editionId: "", accentColor: "" };
+  const empty = { siteName: "", primaryColor: "" };
 
-  it("campos vazios viram padrão e a edição é opcional", () => {
-    expect(identitySchema.parse(empty)).toEqual({
-      siteName: null,
-      primaryColor: null,
-      accentColor: null,
-    });
+  it("campos vazios viram padrão", () => {
+    expect(identitySchema.parse(empty)).toEqual({ siteName: null, primaryColor: null });
   });
 
-  it("lê a edição e normaliza a cor dela", () => {
-    const parsed = identitySchema.parse({ ...empty, editionId: "7", accentColor: "#AABBCC" });
-    expect(parsed).toMatchObject({ editionId: 7, accentColor: "#aabbcc" });
-    expect(identitySchema.safeParse({ ...empty, accentColor: "red" }).success).toBe(false);
+  it("normaliza a cor primária e recusa formato inválido", () => {
+    expect(identitySchema.parse({ ...empty, primaryColor: "#AABBCC" })).toMatchObject({
+      primaryColor: "#aabbcc",
+    });
+    expect(identitySchema.safeParse({ ...empty, primaryColor: "red" }).success).toBe(false);
   });
 });
 
@@ -70,4 +68,17 @@ describe("safeCallbackUrl", () => {
       expect(safeCallbackUrl(value)).toBe("/");
     },
   );
+});
+
+describe("editionSchema (cor do banner)", () => {
+  const base = { name: "Edição", year: "2026", accentColor: "", bannerColor: "" };
+
+  it("cor vazia vira null e a válida é normalizada", () => {
+    expect(editionSchema.parse(base).bannerColor).toBeNull();
+    expect(editionSchema.parse({ ...base, bannerColor: "#AABBCC" }).bannerColor).toBe("#aabbcc");
+  });
+
+  it("recusa cor inválida", () => {
+    expect(editionSchema.safeParse({ ...base, bannerColor: "azul" }).success).toBe(false);
+  });
 });

@@ -6,6 +6,9 @@ import type { CategoryResultDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function CategoryResults({ category }: { category: CategoryResultDTO }) {
+  // Mais de um jogo com o maior número de votos: ninguém é "Vencedor", todos empatam.
+  const isTie = category.rows.filter((row) => row.isWinner).length > 1;
+
   return (
     <Card>
       <CardHeader>
@@ -33,7 +36,14 @@ export function CategoryResults({ category }: { category: CategoryResultDTO }) {
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
                   <p className={cn("flex items-center gap-2", row.isWinner && "font-semibold")}>
                     {row.name}
-                    {row.isWinner && <Badge>Vencedor</Badge>}
+                    {row.isWinner &&
+                      (isTie ? (
+                        <Badge variant="outline" className="border-primary text-primary">
+                          Empate
+                        </Badge>
+                      ) : (
+                        <Badge>Vencedor</Badge>
+                      ))}
                   </p>
                   <p className="text-muted-foreground tabular-nums">
                     {row.votes} {row.votes === 1 ? "voto" : "votos"} ·{" "}

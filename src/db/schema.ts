@@ -109,6 +109,7 @@ export const editions = pgTable(
     isActive: boolean("is_active").notNull().default(false),
     /** Visual da edição; nulo = padrão. */
     accentColor: text("accent_color"),
+    bannerColor: text("banner_color"),
     bannerUrl: text("banner_url"),
     createdAt: createdAt(),
   },

@@ -47,8 +47,8 @@ Na tabela **Edições**:
 
 | Onde | O que muda |
 |---|---|
-| **Identidade visual** | nome do site, cor principal, logotipo, cor e imagem do topo da edição ativa |
-| **Visão geral** → **Editar** (na edição) | cor e imagem do topo de qualquer edição |
+| **Identidade visual** | nome do site, cor principal e logotipo |
+| **Visão geral** → **Editar** (na edição) | cor do título (o nome da edição no topo do site), imagem do topo e cor do banner (usada quando não há imagem) de qualquer edição, inclusive a ativa |
 | **Categorias** → **Editar** → **Aparência** | cor, miniatura e fundo de cada categoria |
 
 Uma prévia mostra o resultado antes de salvar. **Restaurar padrão** volta ao visual original.

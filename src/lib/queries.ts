@@ -71,17 +71,26 @@ export type GameDetail = {
 
 // Cores e links são conferidos também na leitura: o valor vai para CSS e <img>.
 function withSafeEditionVisual<
-  T extends { accentColor: string | null; bannerUrl: string | null },
+  T extends {
+    accentColor: string | null;
+    bannerColor: string | null;
+    bannerUrl: string | null;
+  },
 >(edition: T): T {
   return {
     ...edition,
     accentColor: normalizeHex(edition.accentColor),
+    bannerColor: normalizeHex(edition.bannerColor),
     bannerUrl: safeImageSrc(edition.bannerUrl),
   };
 }
 
 function withSafeCategoryVisual<
-  T extends { color: string | null; imageUrl: string | null; bannerUrl: string | null },
+  T extends {
+    color: string | null;
+    imageUrl: string | null;
+    bannerUrl: string | null;
+  },
 >(category: T): T {
   return {
     ...category,
@@ -133,7 +142,10 @@ const DEFAULT_PRIVACY: PrivacySettings = { contactEmail: null, body: null };
 async function readPrivacySettings(): Promise<PrivacySettings> {
   const db = await getDb();
   const [row] = await db
-    .select({ contactEmail: privacySettings.contactEmail, body: privacySettings.body })
+    .select({
+      contactEmail: privacySettings.contactEmail,
+      body: privacySettings.body,
+    })
     .from(privacySettings)
     .where(eq(privacySettings.id, 1));
   return row ?? DEFAULT_PRIVACY;
@@ -175,6 +187,7 @@ export async function getActiveEdition(): Promise<EditionInfo | null> {
       year: editions.year,
       votingStatus: editions.votingStatus,
       accentColor: editions.accentColor,
+      bannerColor: editions.bannerColor,
       bannerUrl: editions.bannerUrl,
     })
     .from(editions)
@@ -240,7 +253,9 @@ export async function getActiveCatalog(): Promise<CatalogDTO> {
 }
 
 /** Votos da pessoa na edição ativa: categoria -> jogo. */
-export async function getMyVotes(userId: string): Promise<Record<number, number>> {
+export async function getMyVotes(
+  userId: string,
+): Promise<Record<number, number>> {
   await connection();
   const db = await getDb();
   const rows = await db
@@ -264,6 +279,7 @@ export async function listEditions(): Promise<EditionListItem[]> {
         votingStatus: editions.votingStatus,
         isActive: editions.isActive,
         accentColor: editions.accentColor,
+        bannerColor: editions.bannerColor,
         bannerUrl: editions.bannerUrl,
       })
       .from(editions)
@@ -279,7 +295,9 @@ export async function listEditions(): Promise<EditionListItem[]> {
       .groupBy(categories.editionId),
   ]);
 
-  const categoriesBy = new Map(categoryCounts.map((row) => [row.editionId, row.total]));
+  const categoriesBy = new Map(
+    categoryCounts.map((row) => [row.editionId, row.total]),
+  );
   const votesBy = new Map(voteCounts.map((row) => [row.editionId, row.total]));
 
   return rows.map((row) => ({
@@ -320,14 +338,20 @@ async function loadCategories(editionId: number) {
       .where(eq(categories.editionId, editionId))
       .orderBy(asc(categoryGames.sortOrder), asc(games.name)),
     db
-      .select({ categoryId: votes.categoryId, gameId: votes.gameId, total: count() })
+      .select({
+        categoryId: votes.categoryId,
+        gameId: votes.gameId,
+        total: count(),
+      })
       .from(votes)
       .innerJoin(categories, eq(categories.id, votes.categoryId))
       .where(eq(categories.editionId, editionId))
       .groupBy(votes.categoryId, votes.gameId),
   ]);
 
-  const votesBy = new Map(voteRows.map((row) => [`${row.categoryId}:${row.gameId}`, row.total]));
+  const votesBy = new Map(
+    voteRows.map((row) => [`${row.categoryId}:${row.gameId}`, row.total]),
+  );
 
   return categoryRows.map((category) => {
     const nominees = nomineeRows
@@ -374,14 +398,22 @@ export async function listGames(): Promise<GameListItem[]> {
       .from(games)
       .orderBy(asc(games.name)),
     db
-      .select({ gameId: categoryGames.gameId, id: categories.id, name: categories.name })
+      .select({
+        gameId: categoryGames.gameId,
+        id: categories.id,
+        name: categories.name,
+      })
       .from(categoryGames)
       .innerJoin(categories, eq(categories.id, categoryGames.categoryId))
       .innerJoin(editions, eq(editions.id, categories.editionId))
       .where(eq(editions.isActive, true))
       .orderBy(asc(categories.sortOrder), asc(categories.id)),
     db
-      .select({ gameId: votes.gameId, categoryId: votes.categoryId, total: count() })
+      .select({
+        gameId: votes.gameId,
+        categoryId: votes.categoryId,
+        total: count(),
+      })
       .from(votes)
       .groupBy(votes.gameId, votes.categoryId),
   ]);
@@ -440,7 +472,9 @@ export async function getGame(id: number): Promise<GameDetail | null> {
   return {
     ...game,
     categoryIds: links.map((link) => link.categoryId),
-    votesByCategory: Object.fromEntries(voteRows.map((row) => [row.categoryId, row.total])),
+    votesByCategory: Object.fromEntries(
+      voteRows.map((row) => [row.categoryId, row.total]),
+    ),
   };
 }
 
@@ -462,7 +496,10 @@ export async function getResults(): Promise<{
     edition,
     categories: list.map((category) => {
       const total = category.voteCount;
-      const top = Math.max(0, ...category.nominees.map((nominee) => nominee.voteCount));
+      const top = Math.max(
+        0,
+        ...category.nominees.map((nominee) => nominee.voteCount),
+      );
       return {
         categoryId: category.id,
         name: category.name,
@@ -476,7 +513,10 @@ export async function getResults(): Promise<{
             percent: total > 0 ? (nominee.voteCount / total) * 100 : 0,
             isWinner: top > 0 && nominee.voteCount === top,
           }))
-          .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name, "pt-BR")),
+          .sort(
+            (a, b) =>
+              b.votes - a.votes || a.name.localeCompare(b.name, "pt-BR"),
+          ),
       };
     }),
   };
