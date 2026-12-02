@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchSteamAppName, parseAppDetailsName } from "./steam-store";
+import {
+  fetchSteamApp,
+  fetchSteamAppName,
+  parseAppDetailsName,
+  validateHeaderImage,
+} from "./steam-store";
 
-const details = (name: string, appId = 620) => ({ [appId]: { success: true, data: { name } } });
+const details = (name: string, appId = 620) => ({
+  [appId]: { success: true, data: { name } },
+});
 
 function fetcherFor(response: () => Response) {
   return vi.fn<typeof fetch>(async () => response());
@@ -60,5 +67,56 @@ describe("fetchSteamAppName", () => {
       throw new DOMException("The operation timed out.", "TimeoutError");
     });
     expect(await fetchSteamAppName(620, fetcher)).toBeNull();
+  });
+});
+
+describe("capa (header_image)", () => {
+  const good =
+    "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/abc123/header.jpg?t=1";
+  const withHeader = (header_image?: unknown) => ({
+    620: { success: true, data: { name: "Portal 2", header_image } },
+  });
+
+  it("usa o header_image válido", async () => {
+    const app = await fetchSteamApp(
+      620,
+      fetcherFor(() => Response.json(withHeader(good))),
+    );
+    expect(app).toEqual({ name: "Portal 2", headerImage: good });
+  });
+
+  it("aceita o endereço antigo de outro host steamstatic", () => {
+    const old = "https://cdn.cloudflare.steamstatic.com/steam/apps/620/header.jpg";
+    expect(validateHeaderImage(old, 620)).toBe(old);
+  });
+
+  it.each([
+    ["host fora de steamstatic.com", "https://evil.com/steam/apps/620/header.jpg"],
+    ["host parecido", "https://steamstatic.com.evil.com/steam/apps/620/header.jpg"],
+    ["http", "http://cdn.cloudflare.steamstatic.com/steam/apps/620/header.jpg"],
+    ["appId diferente", "https://cdn.cloudflare.steamstatic.com/steam/apps/621/header.jpg"],
+    ["com credenciais", "https://u:p@cdn.cloudflare.steamstatic.com/steam/apps/620/header.jpg"],
+    ["com porta", "https://cdn.cloudflare.steamstatic.com:8443/steam/apps/620/header.jpg"],
+    ["não é texto", 42],
+    ["ausente", undefined],
+  ])("recusa %s", async (_label, value) => {
+    expect(validateHeaderImage(value, 620)).toBeNull();
+    const app = await fetchSteamApp(
+      620,
+      fetcherFor(() => Response.json(withHeader(value))),
+    );
+    expect(app).toEqual({ name: "Portal 2", headerImage: null });
+  });
+
+  it("falha de rede devolve tudo null", async () => {
+    expect(
+      await fetchSteamApp(
+        620,
+        fetcherFor(() => new Response("", { status: 500 })),
+      ),
+    ).toEqual({
+      name: null,
+      headerImage: null,
+    });
   });
 });

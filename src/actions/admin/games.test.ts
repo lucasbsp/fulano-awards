@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb, type Db } from "@/db";
 import { categories, categoryGames, editions, games } from "@/db/schema";
+import type { SteamApp } from "@/lib/steam-store";
 import { createTestDb } from "@/test/db";
 import {
   lookupSteamGame,
@@ -14,12 +15,15 @@ import {
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   revalidatePath: vi.fn(),
-  fetchSteamAppName: vi.fn<(appId: number) => Promise<string | null>>(),
+  fetchSteamApp: vi.fn<(appId: number) => Promise<SteamApp>>(),
 }));
 
 vi.mock("@/lib/dal", () => ({ requireAdmin: mocks.requireAdmin }));
-vi.mock("@/lib/steam-store", () => ({ fetchSteamAppName: mocks.fetchSteamAppName }));
-vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: mocks.revalidatePath }));
+vi.mock("@/lib/steam-store", () => ({ fetchSteamApp: mocks.fetchSteamApp }));
+vi.mock("next/cache", () => ({
+  refresh: vi.fn(),
+  revalidatePath: mocks.revalidatePath,
+}));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 
@@ -49,13 +53,20 @@ afterAll(async () => {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  mocks.fetchSteamAppName.mockResolvedValue("Portal 2");
+  mocks.fetchSteamApp.mockResolvedValue({
+    name: "Portal 2",
+    headerImage: null,
+  });
   await db.delete(games);
 });
 
 function form(values: Record<string, string> = {}, chosen = categoryIds): FormData {
   const data = new FormData();
-  for (const [key, value] of Object.entries({ name: "Portal 2", steamUrl: LINK, ...values })) {
+  for (const [key, value] of Object.entries({
+    name: "Portal 2",
+    steamUrl: LINK,
+    ...values,
+  })) {
     data.append(key, value);
   }
   for (const id of chosen) data.append("categoryIds", String(id));
@@ -64,7 +75,10 @@ function form(values: Record<string, string> = {}, chosen = categoryIds): FormDa
 
 describe("quickAddGame", () => {
   it("cadastra com appId, capa da CDN e categorias", async () => {
-    expect(await quickAddGame({}, form())).toEqual({ ok: true, message: "Portal 2 cadastrado." });
+    expect(await quickAddGame({}, form())).toEqual({
+      ok: true,
+      message: "Portal 2 cadastrado.",
+    });
 
     const [game] = await db.select().from(games);
     expect(game).toMatchObject({
@@ -159,7 +173,10 @@ describe("jogo sem categoria", () => {
 
   it("removeGameFromCategory remove a última categoria", async () => {
     const id = await addGame([categoryIds[0]]);
-    expect(await removeGameFromCategory(categoryIds[0], id)).toEqual({ ok: true, data: null });
+    expect(await removeGameFromCategory(categoryIds[0], id)).toEqual({
+      ok: true,
+      data: null,
+    });
     expect(await db.select().from(categoryGames)).toHaveLength(0);
     expect(await db.select().from(games)).toHaveLength(1);
   });
@@ -171,23 +188,47 @@ describe("lookupSteamGame", () => {
       ok: true,
       data: { appId: 620, name: "Portal 2", coverUrl: COVER, duplicate: null },
     });
-    expect(mocks.fetchSteamAppName).toHaveBeenCalledWith(620);
+    expect(mocks.fetchSteamApp).toHaveBeenCalledWith(620);
+  });
+
+  it("usa a capa informada pela Steam", async () => {
+    const header =
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/abc/header.jpg?t=1";
+    mocks.fetchSteamApp.mockResolvedValue({
+      name: "Portal 2",
+      headerImage: header,
+    });
+    expect(await lookupSteamGame(LINK)).toMatchObject({
+      data: { coverUrl: header },
+    });
+    await quickAddGame({}, form());
+    const [row] = await db.select().from(games);
+    expect(row.imageUrl).toBe(header);
   });
 
   it("aponta o duplicado sem consultar a Steam", async () => {
     await quickAddGame({}, form());
+    mocks.fetchSteamApp.mockClear();
     const result = await lookupSteamGame(LINK);
-    expect(result).toMatchObject({ ok: true, data: { duplicate: { name: "Portal 2" } } });
-    expect(mocks.fetchSteamAppName).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      ok: true,
+      data: { duplicate: { name: "Portal 2" } },
+    });
+    expect(mocks.fetchSteamApp).not.toHaveBeenCalled();
   });
 
   it("devolve name null quando a Steam falha", async () => {
-    mocks.fetchSteamAppName.mockResolvedValue(null);
-    expect(await lookupSteamGame(LINK)).toMatchObject({ ok: true, data: { name: null } });
+    mocks.fetchSteamApp.mockResolvedValue({ name: null, headerImage: null });
+    expect(await lookupSteamGame(LINK)).toMatchObject({
+      ok: true,
+      data: { name: null },
+    });
   });
 
   it("recusa link inválido", async () => {
-    expect(await lookupSteamGame("https://exemplo.com")).toMatchObject({ error: "invalid" });
-    expect(mocks.fetchSteamAppName).not.toHaveBeenCalled();
+    expect(await lookupSteamGame("https://exemplo.com")).toMatchObject({
+      error: "invalid",
+    });
+    expect(mocks.fetchSteamApp).not.toHaveBeenCalled();
   });
 });

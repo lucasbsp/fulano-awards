@@ -10,7 +10,7 @@ import { requireAdmin } from "@/lib/dal";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { getActiveEdition } from "@/lib/queries";
 import { parseSteamAppId, steamHeaderUrl } from "@/lib/steam";
-import { fetchSteamAppName } from "@/lib/steam-store";
+import { fetchSteamApp } from "@/lib/steam-store";
 import { deleteStoredImage, ImageError, saveImage } from "@/lib/storage";
 import type { ActionResult, FormState, SteamLookupDTO } from "@/lib/types";
 import {
@@ -23,8 +23,7 @@ import {
 
 const DUPLICATE_GAME = "Este jogo já está cadastrado";
 const INVALID_CATEGORY = "Categoria inválida. Recarregue a página.";
-const INVALID_STEAM_LINK =
-  "Use o link da página do jogo: https://store.steampowered.com/app/...";
+const INVALID_STEAM_LINK = "Use o link da página do jogo: https://store.steampowered.com/app/...";
 
 const notFoundResult: ActionResult<null> = {
   ok: false,
@@ -125,7 +124,7 @@ async function writeGame(formData: FormData): Promise<FormState> {
   let imageUrl = existing?.imageUrl;
   let uploaded: string | null = null;
   if (appId) {
-    imageUrl = steamHeaderUrl(appId);
+    imageUrl = (await fetchSteamApp(appId)).headerImage ?? steamHeaderUrl(appId);
   } else if (cover instanceof File && cover.size > 0) {
     try {
       uploaded = await saveImage(cover, "covers");
@@ -136,7 +135,9 @@ async function writeGame(formData: FormData): Promise<FormState> {
     imageUrl = uploaded;
   }
   if (!imageUrl) {
-    return { fieldErrors: { cover: "Envie uma capa ou informe o link da Steam." } };
+    return {
+      fieldErrors: { cover: "Envie uma capa ou informe o link da Steam." },
+    };
   }
 
   const values = {
@@ -192,13 +193,15 @@ export async function lookupSteamGame(steamUrl: string): Promise<ActionResult<St
     .from(games)
     .where(eq(games.steamAppId, appId));
 
+  // Jogo já cadastrado: não há por que consultar a Steam.
+  const app = duplicate ? null : await fetchSteamApp(appId);
+
   return {
     ok: true,
     data: {
       appId,
-      // Jogo já cadastrado: não há por que consultar a Steam.
-      name: duplicate ? null : await fetchSteamAppName(appId),
-      coverUrl: steamHeaderUrl(appId),
+      name: app?.name ?? null,
+      coverUrl: app?.headerImage ?? steamHeaderUrl(appId),
       duplicate: duplicate ?? null,
     },
   };
@@ -227,7 +230,11 @@ export async function setGameCategories(
   await requireAdmin("/admin/jogos");
   const parsed = gameCategoriesSchema.safeParse({ gameId, categoryIds });
   if (!parsed.success) {
-    return { ok: false, error: "invalid", message: parsed.error.issues[0].message };
+    return {
+      ok: false,
+      error: "invalid",
+      message: parsed.error.issues[0].message,
+    };
   }
   const wanted = [...new Set(parsed.data.categoryIds)];
 
