@@ -51,9 +51,26 @@ export function GameCard({
         className="aspect-[460/215] w-full bg-muted object-cover"
       />
       <div className="flex flex-1 flex-col gap-2 p-3">
-        <h3 className="text-base font-bold break-words text-white">
-          {game.name}
-        </h3>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="min-w-0 flex-1 text-base font-bold break-words text-white">
+            {game.name}
+          </h3>
+          {game.steamUrl && (
+            // Área de toque de 44 px; as margens negativas mantêm a altura da linha.
+            <a
+              href={game.steamUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Ver na Steam"
+              aria-label={`Ver ${game.name} na Steam (abre em outra aba)`}
+              className="group/steam -my-2.5 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-white/85 outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <span className="flex size-[34px] items-center justify-center rounded-full border border-white/30 transition-colors group-hover/steam:border-white/60">
+                <ExternalLinkIcon aria-hidden className="size-[18px]" />
+              </span>
+            </a>
+          )}
+        </div>
         {game.description && (
           <p className="text-sm text-muted-foreground">{game.description}</p>
         )}
@@ -104,17 +121,6 @@ export function GameCard({
               </>
             )}
           </Button>
-          {game.steamUrl && (
-            <a
-              href={game.steamUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-sm py-1 text-sm max-sm:min-h-11 max-sm:px-3 text-muted-foreground underline-offset-4 hover:text-white hover:underline"
-            >
-              Ver na Steam
-              <ExternalLinkIcon aria-hidden className="size-3.5" />
-            </a>
-          )}
         </div>
       </div>
     </article>
