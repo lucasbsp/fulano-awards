@@ -191,6 +191,7 @@ Todo administrador pode tudo, inclusive apagar edições e votos.
 
 1. No GitHub, abra a sua cópia (`seu-usuario/fulano-awards`).
 2. Se aparecer **Sync fork**, clique e escolha **Update branch**.
+3. Antes de atualizar, leia o [CHANGELOG](../CHANGELOG.md): se a versão nova for de número maior (por exemplo, de 1.x para 2.0), ele avisa o que exige atenção.
 
 A Vercel publica a versão nova sozinha e atualiza o banco quando precisar. Seus dados continuam. Se você alterou o programa na sua cópia, não use opções que descartam alterações.
 

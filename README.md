@@ -17,6 +17,10 @@ Um site para a sua turma ou comunidade votar nos melhores jogos por categoria.
 | **Usar o painel**: cadastrar jogos, abrir a votação, ver o resultado | [Guia do painel](docs/GUIA-PAINEL.md) |
 | **Mexer no código** ou rodar no computador | [Guia de desenvolvimento](docs/DESENVOLVIMENTO.md) |
 
+## Versões
+
+O projeto tem versões numeradas (`v1.0.0`, `v1.1.0`…). Para ter uma base estável, use uma das [versões publicadas](https://github.com/lucasbsp/fulano-awards/releases) em vez da `main`, que muda com frequência. O que mudou em cada uma está no [CHANGELOG](CHANGELOG.md).
+
 ## Quanto custa
 
 Foi feito para caber nos planos gratuitos do **GitHub** (código), **Vercel** (site e imagens), **Neon** (banco de dados) e **Google** (login). Os limites mudam com o tempo, então confira antes de publicar. O plano gratuito da Vercel é só para uso **não comercial**.
