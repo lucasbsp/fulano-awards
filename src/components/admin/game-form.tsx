@@ -7,6 +7,7 @@ import { startTransition, useActionState, useState } from "react";
 import { saveGame } from "@/actions/admin/games";
 import { Field, FieldError } from "@/components/admin/field";
 import { deletedVotesWarning } from "@/components/admin/format";
+import { FILE_INPUT_CLASS } from "@/components/admin/image-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -23,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { COVER_MIME_TYPES, MAX_COVER_BYTES } from "@/lib/cover";
 import type { GameDetail } from "@/lib/queries";
 import { parseSteamAppId, steamHeaderUrl } from "@/lib/steam";
+import { cn } from "@/lib/utils";
 
 type Props = {
   /** Categorias da edição ativa; pode estar vazia. */
@@ -37,9 +39,18 @@ export function GameForm(props: Props) {
   // cliente, o estado recomeça (salvar categorias antigas apagaria votos).
   const game = props.game;
   const saved = game
-    ? [game.id, game.name, game.description, game.steamUrl, game.imageUrl, game.categoryIds]
+    ? [
+        game.id,
+        game.name,
+        game.description,
+        game.steamUrl,
+        game.imageUrl,
+        game.categoryIds,
+      ]
     : [];
-  return <GameFields key={`${bfcacheId}:${JSON.stringify(saved)}`} {...props} />;
+  return (
+    <GameFields key={`${bfcacheId}:${JSON.stringify(saved)}`} {...props} />
+  );
 }
 
 function GameFields({ categories, game }: Props) {
@@ -53,7 +64,9 @@ function GameFields({ categories, game }: Props) {
 
   const errors = state.fieldErrors ?? {};
   const appId = parseSteamAppId(steamUrl);
-  const previewUrl = appId ? steamHeaderUrl(appId) : (filePreview ?? game?.imageUrl ?? null);
+  const previewUrl = appId
+    ? steamHeaderUrl(appId)
+    : (filePreview ?? game?.imageUrl ?? null);
 
   const lostVotes = (game?.categoryIds ?? [])
     .filter((id) => !selected.includes(id))
@@ -91,15 +104,27 @@ function GameFields({ categories, game }: Props) {
         {game && <input type="hidden" name="id" value={game.id} />}
 
         <Field id="game-name" label="Nome" error={errors.name}>
-          <Input id="game-name" name="name" defaultValue={game?.name} maxLength={120} required />
+          <Input
+            id="game-name"
+            name="name"
+            defaultValue={game?.name}
+            maxLength={120}
+            required
+            className="max-sm:h-11"
+          />
         </Field>
 
-        <Field id="game-description" label="Descrição (opcional)" error={errors.description}>
+        <Field
+          id="game-description"
+          label="Descrição (opcional)"
+          error={errors.description}
+        >
           <Textarea
             id="game-description"
             name="description"
             defaultValue={game?.description ?? ""}
             maxLength={500}
+            className="max-sm:min-h-24"
           />
         </Field>
 
@@ -116,6 +141,7 @@ function GameFields({ categories, game }: Props) {
             placeholder="https://store.steampowered.com/app/..."
             value={steamUrl}
             onChange={(event) => setSteamUrl(event.target.value)}
+            className="max-sm:h-11"
           />
         </Field>
 
@@ -136,13 +162,16 @@ function GameFields({ categories, game }: Props) {
             accept={COVER_MIME_TYPES.join(",")}
             disabled={appId !== null}
             onChange={(event) => handleFile(event.currentTarget)}
+            className={FILE_INPUT_CLASS}
           />
         </Field>
 
         {previewUrl && <CoverPreview key={previewUrl} src={previewUrl} />}
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">Categorias (opcional)</legend>
+          <legend className="mb-2 text-sm font-medium">
+            Categorias (opcional)
+          </legend>
           {categories.length === 0 && (
             <p className="text-sm text-muted-foreground">
               A edição ativa ainda não tem categorias.{" "}
@@ -152,8 +181,9 @@ function GameFields({ categories, game }: Props) {
             </p>
           )}
           {categories.map((category) => (
-            <Label key={category.id}>
+            <Label key={category.id} className="max-sm:min-h-11">
               <Checkbox
+                className="max-sm:size-5"
                 checked={selected.includes(category.id)}
                 onCheckedChange={(checked) =>
                   setSelected((current) =>
@@ -175,20 +205,36 @@ function GameFields({ categories, game }: Props) {
         {state.message && <FieldError message={state.message} />}
 
         <div className="flex gap-2">
-          <Button type="submit" size="xl" disabled={pending}>
+          <Button
+            type="submit"
+            size="xl"
+            className="max-sm:min-h-11 max-sm:flex-1"
+            disabled={pending}
+          >
             {pending ? "Salvando..." : "Salvar"}
           </Button>
-          <Link href="/admin/jogos" className={buttonVariants({ variant: "outline", size: "xl" })}>
+          <Link
+            href="/admin/jogos"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "xl" }),
+              "max-sm:min-h-11 max-sm:flex-1",
+            )}
+          >
             Cancelar
           </Link>
         </div>
       </form>
 
-      <Dialog open={toConfirm !== null} onOpenChange={(open) => !open && setToConfirm(null)}>
+      <Dialog
+        open={toConfirm !== null}
+        onOpenChange={(open) => !open && setToConfirm(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Remover o jogo de categorias?</DialogTitle>
-            <DialogDescription>{deletedVotesWarning(lostVotes)}</DialogDescription>
+            <DialogDescription>
+              {deletedVotesWarning(lostVotes)}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setToConfirm(null)}>

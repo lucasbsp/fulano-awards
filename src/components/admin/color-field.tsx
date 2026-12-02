@@ -5,7 +5,12 @@ import { FieldError } from "@/components/admin/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { contrastRatio, MIN_TEXT_CONTRAST, normalizeHex, SITE_BACKGROUND } from "@/lib/colors";
+import {
+  contrastRatio,
+  MIN_TEXT_CONTRAST,
+  normalizeHex,
+  SITE_BACKGROUND,
+} from "@/lib/colors";
 
 type Props = {
   id: string;
@@ -32,7 +37,8 @@ export function ColorField({
 }: Props) {
   const [text, setText] = useState(value ?? "");
   const color = normalizeHex(text.trim());
-  const lowContrast = color !== null && contrastRatio(color, SITE_BACKGROUND) < MIN_TEXT_CONTRAST;
+  const lowContrast =
+    color !== null && contrastRatio(color, SITE_BACKGROUND) < MIN_TEXT_CONTRAST;
 
   function change(next: string) {
     setText(next);
@@ -77,14 +83,18 @@ export function ColorField({
           </Button>
         </div>
       </div>
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        Formato #rrggbb. Vazio: {defaultColor ? `cor padrão (${defaultColor})` : "cor automática"}.
+      <p
+        id={`${id}-hint`}
+        className="text-xs text-muted-foreground max-sm:text-[0.8125rem] max-sm:leading-relaxed"
+      >
+        Formato #rrggbb. Vazio:{" "}
+        {defaultColor ? `cor padrão (${defaultColor})` : "cor automática"}.
       </p>
       <FieldError message={error} />
       {lowContrast && (
         <p role="status" className="text-xs text-amber-300">
-          Atenção: pouco contraste com o fundo escuro do site; pode ficar difícil de ler ou enxergar.
-          Dá para salvar mesmo assim.
+          Atenção: pouco contraste com o fundo escuro do site; pode ficar
+          difícil de ler ou enxergar. Dá para salvar mesmo assim.
         </p>
       )}
     </div>

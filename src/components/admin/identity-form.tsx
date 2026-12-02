@@ -8,7 +8,10 @@ import { resetIdentity, saveIdentity } from "@/actions/admin/identity";
 import { ColorField } from "@/components/admin/color-field";
 import { ConfirmAction } from "@/components/admin/confirm-action";
 import { Field, FieldError } from "@/components/admin/field";
-import { IdentityPreview, type PreviewDevice } from "@/components/admin/identity-preview";
+import {
+  IdentityPreview,
+  type PreviewDevice,
+} from "@/components/admin/identity-preview";
 import { ImageField } from "@/components/admin/image-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +34,8 @@ const devices: { value: PreviewDevice; label: string }[] = [
   { value: "phone", label: "Celular" },
 ];
 
-const sectionTitle = "text-[0.8125rem] font-bold tracking-[0.1em] text-primary uppercase";
+const sectionTitle =
+  "text-[0.8125rem] font-bold tracking-[0.1em] text-primary uppercase";
 
 export function IdentityForm({ settings, edition }: Props) {
   // O Next preserva o estado entre navegações; e o que foi salvo recomeça o formulário.
@@ -136,7 +140,7 @@ function Fields({
             onPreviewChange={setLogoUrl}
           />
 
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground max-sm:mt-4 max-sm:border-t max-sm:pt-4 max-sm:text-[0.8125rem] max-sm:leading-relaxed">
             A cor do título e o banner da edição ficam em{" "}
             <Link href="/admin" className="underline">
               Visão geral → Editar
@@ -164,7 +168,12 @@ function Fields({
                 return result;
               }}
             />
-            <Button type="submit" size="xl" className="ml-auto px-7 font-black" disabled={pending}>
+            <Button
+              type="submit"
+              size="xl"
+              className="ml-auto px-7 font-black"
+              disabled={pending}
+            >
               {pending ? "Salvando..." : "Salvar"}
             </Button>
           </div>
@@ -180,7 +189,7 @@ function Fields({
           <div
             role="group"
             aria-label="Tamanho da prévia"
-            className="flex rounded-full border bg-card p-1"
+            className="flex rounded-full border bg-card p-1 max-sm:hidden"
           >
             {devices.map((option) => (
               <button

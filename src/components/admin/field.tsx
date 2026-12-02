@@ -20,7 +20,11 @@ export function Field({
         {label}
       </Label>
       {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && (
+        <p className="text-xs text-muted-foreground max-sm:text-[0.8125rem] max-sm:leading-relaxed">
+          {hint}
+        </p>
+      )}
       <FieldError message={error} />
     </div>
   );

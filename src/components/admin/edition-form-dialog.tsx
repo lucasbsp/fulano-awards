@@ -33,7 +33,9 @@ export function EditionFormDialog({ edition }: { edition?: EditionValues }) {
         )
       }
       triggerVariant={edition ? "ghost" : "default"}
-      triggerClassName={edition ? "text-primary" : undefined}
+      triggerClassName={
+        edition ? "text-primary max-sm:min-h-11 max-sm:flex-1 max-sm:rounded-md max-sm:border max-sm:border-border" : undefined
+      }
       title={edition ? "Editar edição" : "Nova edição"}
       action={edition ? updateEdition : createEdition}
     >
@@ -96,7 +98,7 @@ function EditionFields({
         onPreviewChange={(src) => setHasBanner(src !== null)}
       />
       {hasBanner ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground max-sm:text-[0.8125rem] max-sm:leading-relaxed">
           A cor do banner só é usada quando a edição não tem imagem de banner.
         </p>
       ) : (

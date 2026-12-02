@@ -3,7 +3,10 @@ import Image from "next/image";
 import { useId } from "react";
 import { CategoryArt } from "@/components/awards/category-art";
 import { NomineeList } from "@/components/awards/nominee-carousel";
-import { categoryBandStyle, categoryCardStyle } from "@/components/awards/theme";
+import {
+  categoryBandStyle,
+  categoryCardStyle,
+} from "@/components/awards/theme";
 import { Button } from "@/components/ui/button";
 import type { CategoryDTO, NomineeDTO, VotingStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -62,8 +65,18 @@ function RepeatedImage({ src }: { src: string }) {
   return (
     <svg focusable="false" className="size-full">
       <defs>
-        <pattern id={patternId} patternUnits="userSpaceOnUse" width="100%" height={BANNER_HEIGHT}>
-          <image href={src} width="100%" height={BANNER_HEIGHT} preserveAspectRatio="xMidYMid slice" />
+        <pattern
+          id={patternId}
+          patternUnits="userSpaceOnUse"
+          width="100%"
+          height={BANNER_HEIGHT}
+        >
+          <image
+            href={src}
+            width="100%"
+            height={BANNER_HEIGHT}
+            preserveAspectRatio="xMidYMid slice"
+          />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill={`url(#${patternId})`} />
@@ -99,10 +112,14 @@ export function CategorySection({
       id={category.slug}
       aria-labelledby={titleId}
       className={cn(
-        "scroll-mt-2 border-b-8 border-background px-3 py-6 sm:px-4 sm:py-12",
+        "scroll-mt-2 border-b-8 border-background px-3 py-6 max-sm:pr-[18px] sm:px-4 sm:py-12",
         category.bannerUrl && "relative isolate",
       )}
-      style={categoryBandStyle(tone, category.color, category.bannerUrl !== null)}
+      style={categoryBandStyle(
+        tone,
+        category.color,
+        category.bannerUrl !== null,
+      )}
     >
       {category.bannerUrl && (
         <BandBanner src={category.bannerUrl} repeat={category.bannerRepeat} />
@@ -121,7 +138,11 @@ export function CategorySection({
               </p>
             ) : skipped ? (
               <p className="mb-3 inline-flex items-center gap-1.5 border-2 border-[#1b1b1b] bg-[#c9cdd2] px-3 py-1 text-[0.8125rem] font-black tracking-[0.08em] text-[#1b1b1b] uppercase shadow-[3px_3px_0_var(--edge)]">
-                <SkipForwardIcon aria-hidden className="size-3.5" strokeWidth={3} />
+                <SkipForwardIcon
+                  aria-hidden
+                  className="size-3.5"
+                  strokeWidth={3}
+                />
                 Pulada
               </p>
             ) : (
@@ -139,7 +160,9 @@ export function CategorySection({
             >
               {category.name}
             </h2>
-            {category.description && <p className="mt-2 text-base">{category.description}</p>}
+            {category.description && (
+              <p className="mt-2 text-base">{category.description}</p>
+            )}
             {skipped && (
               <p className="mt-2.5 text-sm">
                 Você pulou esta categoria. Dá para votar até o encerramento.
@@ -147,7 +170,8 @@ export function CategorySection({
             )}
             {votedGame && (
               <p className="mt-2.5 text-sm">
-                Seu voto: <strong className="text-primary">{votedGame.name}</strong>
+                Seu voto:{" "}
+                <strong className="text-primary">{votedGame.name}</strong>
                 {status === "open" && (
                   <>
                     <span aria-hidden> · </span>
@@ -156,12 +180,14 @@ export function CategorySection({
                       type="button"
                       onClick={() => {
                         // O botão some junto com o voto: o foco vai para o título.
-                        document.getElementById(titleId)?.focus({ preventScroll: true });
+                        document
+                          .getElementById(titleId)
+                          ?.focus({ preventScroll: true });
                         onRemoveVote();
                       }}
                       disabled={busy}
                       aria-label={`Remover voto em ${category.name}`}
-                      className="-my-2.5 inline-block cursor-pointer rounded-sm px-1 py-2.5 text-white/80 underline underline-offset-4 outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
+                      className="-my-2.5 inline-block max-sm:-my-3 max-sm:py-3 cursor-pointer rounded-sm px-1 py-2.5 text-white/80 underline underline-offset-4 outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
                     >
                       Remover voto
                     </button>
@@ -223,7 +249,11 @@ export function CategorySection({
                   aria-describedby={titleId}
                   className="awards-thumb-button h-auto min-h-11 gap-2 px-4.5"
                 >
-                  {open ? "Recolher" : total === 1 ? "Ver o indicado" : `Ver os ${total} indicados`}
+                  {open
+                    ? "Recolher"
+                    : total === 1
+                      ? "Ver o indicado"
+                      : `Ver os ${total} indicados`}
                   <ChevronDownIcon
                     aria-hidden
                     strokeWidth={3}
@@ -263,10 +293,16 @@ export function CategorySection({
                 variant="outline"
                 onClick={onSkip}
                 aria-describedby={titleId}
-                className="h-10 w-full cursor-pointer rounded-sm border-2 px-4 font-bold text-white hover:text-white sm:w-auto dark:border-white/40 dark:bg-black/20 dark:hover:border-white dark:hover:bg-black/40"
+                className="h-10 max-sm:h-11 w-full cursor-pointer rounded-sm border-2 px-4 font-bold text-white hover:text-white sm:w-auto dark:border-white/40 dark:bg-black/20 dark:hover:border-white dark:hover:bg-black/40"
               >
                 {/* Com voto dado, seguir adiante não é "pular". */}
-                {votedGame ? (last ? "Fechar" : "Próximo") : last ? "Pular e fechar" : "Pular categoria"}
+                {votedGame
+                  ? last
+                    ? "Fechar"
+                    : "Próximo"
+                  : last
+                    ? "Pular e fechar"
+                    : "Pular categoria"}
                 <SkipForwardIcon aria-hidden />
               </Button>
             </div>

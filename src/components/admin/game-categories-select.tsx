@@ -10,7 +10,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 type Props = {
   gameId: number;
@@ -34,13 +39,21 @@ function NoCategory() {
  * Muda as categorias de um jogo sem abrir o formulário. Salva ao fechar o menu
  * (ou no botão Salvar); Esc e Cancelar descartam.
  */
-export function GameCategoriesSelect({ gameId, gameName, options, categories }: Props) {
+export function GameCategoriesSelect({
+  gameId,
+  gameName,
+  options,
+  categories,
+}: Props) {
   const saved = categories.map((category) => category.id);
   const [shown, setShown] = useOptimistic(saved);
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<number[]>(saved);
-  const [toConfirm, setToConfirm] = useState({ categoryIds: saved, lostVotes: 0 });
+  const [toConfirm, setToConfirm] = useState({
+    categoryIds: saved,
+    lostVotes: 0,
+  });
   const [confirming, setConfirming] = useState(false);
 
   // O Next preserva o estado entre navegações: não voltar com o menu aberto.
@@ -61,7 +74,8 @@ export function GameCategoriesSelect({ gameId, gameName, options, categories }: 
   }
 
   function commit() {
-    const unchanged = draft.length === saved.length && draft.every((id) => saved.includes(id));
+    const unchanged =
+      draft.length === saved.length && draft.every((id) => saved.includes(id));
     if (unchanged) return;
 
     const lostVotes = categories
@@ -103,21 +117,26 @@ export function GameCategoriesSelect({ gameId, gameName, options, categories }: 
             <Button
               variant="outline"
               size="sm"
-              className="h-auto min-h-8 max-w-full shrink flex-wrap justify-start gap-1 py-1 whitespace-normal aria-busy:opacity-60"
+              className="h-auto min-h-8 max-w-full shrink flex-wrap justify-start gap-1 py-1 whitespace-normal aria-busy:opacity-60 max-sm:min-h-11 max-sm:w-full max-sm:flex-nowrap max-sm:items-center"
             />
           }
           aria-busy={pending}
           aria-label={`Categorias de ${gameName}: ${
-            shownOptions.map((option) => option.name).join(", ") || "nenhuma na edição ativa"
+            shownOptions.map((option) => option.name).join(", ") ||
+            "nenhuma na edição ativa"
           }`}
         >
-          {shownOptions.length === 0 && <NoCategory />}
-          {shownOptions.map((option) => (
-            <Badge key={option.id} variant="secondary">
-              {option.name}
-            </Badge>
-          ))}
-          <ChevronDownIcon aria-hidden />
+          {/* No computador os selos seguem soltos no botão (`contents`); no celular
+              ficam num bloco à parte, e a seta se centraliza na vertical. */}
+          <span className="contents max-sm:flex max-sm:min-w-0 max-sm:flex-1 max-sm:flex-wrap max-sm:gap-1">
+            {shownOptions.length === 0 && <NoCategory />}
+            {shownOptions.map((option) => (
+              <Badge key={option.id} variant="secondary">
+                {option.name}
+              </Badge>
+            ))}
+          </span>
+          <ChevronDownIcon aria-hidden className="max-sm:shrink-0" />
         </PopoverTrigger>
         <PopoverContent
           align="start"
@@ -131,7 +150,9 @@ export function GameCategoriesSelect({ gameId, gameName, options, categories }: 
                   checked={draft.includes(option.id)}
                   onCheckedChange={(checked) =>
                     setDraft((current) =>
-                      checked ? [...current, option.id] : current.filter((id) => id !== option.id),
+                      checked
+                        ? [...current, option.id]
+                        : current.filter((id) => id !== option.id),
                     )
                   }
                 />

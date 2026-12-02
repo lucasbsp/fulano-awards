@@ -120,8 +120,14 @@ export function CategoryCarousel({ categories, voted, skipped, onSelect }: Props
           );
         })}
       </CarouselContent>
-      <CarouselPrevious aria-label="Categorias anteriores" className={cn(carouselArrowClass, "left-1")} />
-      <CarouselNext aria-label="Próximas categorias" className={cn(carouselArrowClass, "right-1")} />
+      <CarouselPrevious
+        aria-label="Categorias anteriores"
+        className={cn(carouselArrowClass, "left-1 max-sm:size-11")}
+      />
+      <CarouselNext
+        aria-label="Próximas categorias"
+        className={cn(carouselArrowClass, "right-1 max-sm:size-11")}
+      />
     </Carousel>
   );
 }

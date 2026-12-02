@@ -4,7 +4,10 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { deleteCategory, saveCategory } from "@/actions/admin/categories";
-import { CategoryNominees, type Nominee } from "@/components/admin/category-nominees";
+import {
+  CategoryNominees,
+  type Nominee,
+} from "@/components/admin/category-nominees";
 import { CategoryPreview } from "@/components/admin/category-preview";
 import { ColorField } from "@/components/admin/color-field";
 import { ConfirmAction } from "@/components/admin/confirm-action";
@@ -84,7 +87,9 @@ export function CategoryFormDialog({ category, tone }: DialogProps) {
         )
       }
     >
-      {(errors) => <CategoryFields category={category} tone={tone} errors={errors} />}
+      {(errors) => (
+        <CategoryFields category={category} tone={tone} errors={errors} />
+      )}
     </FormDialog>
   );
 }
@@ -99,7 +104,9 @@ function CategoryFields({
   // Em categoria nova o slug acompanha o nome até ser editado à mão.
   const [slugEdited, setSlugEdited] = useState(Boolean(category));
   // Fica aqui para não se perder ao alternar as opções do banner.
-  const [bannerRepeat, setBannerRepeat] = useState(category?.bannerRepeat ?? false);
+  const [bannerRepeat, setBannerRepeat] = useState(
+    category?.bannerRepeat ?? false,
+  );
   const [tab, setTab] = useState<Tab>("data");
   // O que a prévia mostra, atualizado pelos campos.
   const [color, setColor] = useState(category?.color ?? null);
@@ -118,8 +125,10 @@ function CategoryFields({
   function showInvalidField(event: React.InvalidEvent<HTMLDivElement>) {
     const field = event.target as unknown as HTMLInputElement;
     // Só o primeiro campo inválido escolhe a aba.
-    if (field !== field.form?.querySelector("input:invalid, textarea:invalid")) return;
-    const target = field.closest<HTMLElement>("[data-tab]")?.dataset.tab as Tab | undefined;
+    if (field !== field.form?.querySelector("input:invalid, textarea:invalid"))
+      return;
+    const target = field.closest<HTMLElement>("[data-tab]")?.dataset.tab as
+      Tab | undefined;
     if (!target || target === tab) return;
     event.preventDefault();
     flushSync(() => setTab(target));
@@ -129,15 +138,44 @@ function CategoryFields({
   return (
     <div onInvalidCapture={showInvalidField}>
       {category && <input type="hidden" name="id" value={category.id} />}
-      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-5">
-        <TabsList variant="line" aria-label="Seções" className="group-data-horizontal/tabs:h-11">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as Tab)}
+        className="gap-5"
+      >
+        <TabsList
+          variant="line"
+          aria-label="Seções"
+          className="group-data-horizontal/tabs:h-11 max-sm:grid max-sm:w-full max-sm:grid-cols-3"
+        >
           <SectionTab value="data">Dados</SectionTab>
           <SectionTab value="look">Aparência</SectionTab>
-          {category && <SectionTab value="nominees">Indicados ({category.games.length})</SectionTab>}
+          {category && (
+            <SectionTab value="nominees">
+              <span>
+                Indicados
+                <span className="max-sm:hidden">
+                  {" "}
+                  ({category.games.length})
+                </span>
+              </span>
+              <span
+                aria-label={`${category.games.length} indicados`}
+                className="inline-flex min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-bold text-muted-foreground sm:hidden"
+              >
+                {category.games.length}
+              </span>
+            </SectionTab>
+          )}
         </TabsList>
 
         {/* keepMounted: os campos das outras abas continuam no envio. */}
-        <TabsContent value="data" keepMounted data-tab="data" className={panelClass}>
+        <TabsContent
+          value="data"
+          keepMounted
+          data-tab="data"
+          className={panelClass}
+        >
           <Field id="category-name" label="Nome" error={errors.name}>
             <Input
               id="category-name"
@@ -170,7 +208,11 @@ function CategoryFields({
               className="h-11"
             />
           </Field>
-          <Field id="category-description" label="Descrição (opcional)" error={errors.description}>
+          <Field
+            id="category-description"
+            label="Descrição (opcional)"
+            error={errors.description}
+          >
             <Textarea
               id="category-description"
               name="description"
@@ -180,7 +222,12 @@ function CategoryFields({
           </Field>
         </TabsContent>
 
-        <TabsContent value="look" keepMounted data-tab="look" className={panelClass}>
+        <TabsContent
+          value="look"
+          keepMounted
+          data-tab="look"
+          className={panelClass}
+        >
           <CategoryPreview
             tone={tone}
             color={color}
@@ -221,10 +268,15 @@ function CategoryFields({
               onPreviewChange={setBanner}
             >
               <Label className="min-h-11 leading-snug">
-                <Checkbox checked={bannerRepeat} onCheckedChange={setBannerRepeat} />
+                <Checkbox
+                  checked={bannerRepeat}
+                  onCheckedChange={setBannerRepeat}
+                />
                 Repetir a imagem quando a categoria for expandida
               </Label>
-              {bannerRepeat && <input type="hidden" name="bannerRepeat" value="on" />}
+              {bannerRepeat && (
+                <input type="hidden" name="bannerRepeat" value="on" />
+              )}
             </ImageField>
           </div>
         </TabsContent>
@@ -243,11 +295,17 @@ function CategoryFields({
   );
 }
 
-function SectionTab({ value, children }: { value: Tab; children: React.ReactNode }) {
+function SectionTab({
+  value,
+  children,
+}: {
+  value: Tab;
+  children: React.ReactNode;
+}) {
   return (
     <TabsTrigger
       value={value}
-      className="px-1.5 after:bg-primary sm:px-3.5 data-active:font-bold data-active:text-primary dark:data-active:text-primary"
+      className="px-1.5 after:bg-primary max-sm:h-11 max-sm:gap-2 max-sm:text-sm max-sm:after:bottom-0 max-sm:after:h-[3px] sm:px-3.5 data-active:font-bold data-active:text-primary dark:data-active:text-primary"
     >
       {children}
     </TabsTrigger>

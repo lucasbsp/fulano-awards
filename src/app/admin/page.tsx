@@ -119,11 +119,13 @@ async function Overview() {
         generatedAt={formatGeneratedAtLong(generatedAt)}
       />
 
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 max-sm:grid-cols-3 max-sm:gap-2.5">
         {stats.map(({ label, value }) => (
-          <div key={label} className="rounded-xl bg-card p-4.5">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="mt-1.5 text-[2.125rem] leading-tight font-black text-primary">
+          <div key={label} className="rounded-xl bg-card p-4.5 max-sm:p-3">
+            <dt className="text-muted-foreground max-sm:text-[13px]">
+              {label}
+            </dt>
+            <dd className="mt-1.5 text-[2.125rem] leading-tight font-black text-primary max-sm:text-[1.625rem]">
               {value}
             </dd>
           </div>
@@ -153,7 +155,7 @@ function VotingCard({
     setVotingStatus.bind(null, edition.id, value);
 
   return (
-    <section className="flex flex-wrap items-center justify-between gap-5 rounded-xl bg-card p-6">
+    <section className="flex flex-wrap items-center justify-between gap-5 rounded-xl bg-card p-6 max-sm:flex-col max-sm:items-stretch">
       <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 className="text-[1.375rem] leading-tight font-black">{name}</h2>
@@ -177,13 +179,14 @@ function VotingCard({
       <div
         role="group"
         aria-label="Status da votação"
-        className="flex flex-wrap gap-2.5"
+        className="flex flex-wrap gap-2.5 max-sm:flex-col"
       >
         {status !== "draft" && (
           <ActionButton
             key="draft"
             variant="outline"
             size="xl"
+            className="max-sm:min-h-11 max-sm:w-full"
             action={change("draft")}
           >
             Voltar a rascunho
@@ -194,6 +197,7 @@ function VotingCard({
             key="open"
             variant={status === "draft" ? "default" : "outline"}
             size="xl"
+            className="max-sm:min-h-11 max-sm:w-full"
             action={change("open")}
           >
             {status === "draft" ? "Abrir votação" : "Reabrir votação"}
@@ -209,7 +213,7 @@ function VotingCard({
             confirmLabel="Encerrar"
             variant="default"
             size="xl"
-            triggerClassName="bg-chart-2 font-black hover:bg-chart-2/80"
+            triggerClassName="bg-chart-2 font-black hover:bg-chart-2/80 max-sm:min-h-11 max-sm:w-full"
             action={change("closed")}
           />
         )}

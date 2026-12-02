@@ -28,7 +28,7 @@ type Props = {
 };
 
 /** No cabeçalho as setas entram no fluxo, sem cobrir os cartões. */
-const arrowClass = cn(carouselArrowClass, "static my-0");
+const arrowClass = cn(carouselArrowClass, "static my-0 max-sm:size-11");
 
 /** A partir de quantos indicados a categoria ganha a própria busca. */
 const SEARCH_FROM = 6;
@@ -50,7 +50,9 @@ export function NomineeList({
   const searchable = total >= SEARCH_FROM;
   const term = searchable ? normalizeText(query) : "";
   const nominees = term
-    ? category.nominees.filter((game) => normalizeText(game.name).includes(term))
+    ? category.nominees.filter((game) =>
+        normalizeText(game.name).includes(term),
+      )
     : category.nominees;
   const shown = nominees.length;
   const found =
@@ -63,7 +65,10 @@ export function NomineeList({
   // A posição inicial é fixada por lista: se acompanhasse o voto, o Embla
   // reiniciaria e pularia. Lista nova (busca) recalcula.
   const listKey = nominees.map((game) => game.id).join();
-  const [start, setStart] = useState(() => ({ listKey, index: initialSlide(nominees, votedId) }));
+  const [start, setStart] = useState(() => ({
+    listKey,
+    index: initialSlide(nominees, votedId),
+  }));
   if (start.listKey !== listKey) {
     setStart({ listKey, index: initialSlide(nominees, votedId) });
   }
@@ -124,8 +129,14 @@ export function NomineeList({
           )}
           {shown > 1 && (
             <div className="ml-auto flex min-h-10 items-center gap-2">
-              <CarouselPrevious aria-label="Indicados anteriores" className={arrowClass} />
-              <CarouselNext aria-label="Próximos indicados" className={arrowClass} />
+              <CarouselPrevious
+                aria-label="Indicados anteriores"
+                className={arrowClass}
+              />
+              <CarouselNext
+                aria-label="Próximos indicados"
+                className={arrowClass}
+              />
             </div>
           )}
         </div>

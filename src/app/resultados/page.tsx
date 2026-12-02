@@ -55,7 +55,7 @@ async function ResultsContent() {
         <a
           href="/api/admin/export"
           download
-          className={buttonVariants({ variant: "outline", className: "self-start" })}
+          className={buttonVariants({ variant: "outline", className: "self-start max-sm:h-11" })}
         >
           Exportar CSV
         </a>
