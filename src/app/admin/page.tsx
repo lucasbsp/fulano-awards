@@ -86,7 +86,7 @@ async function Overview() {
 
   return (
     <>
-      <PageHeader title="Visão geral" description={`${name} · edição ativa`}>
+      <PageHeader title="Visão geral">
         <div className="flex flex-wrap gap-2.5">
           {results && (
             // Para o cliente vão só as linhas de texto da planilha.
@@ -114,6 +114,7 @@ async function Overview() {
 
       <VotingCard
         edition={edition}
+        name={name}
         results={results}
         generatedAt={formatGeneratedAtLong(generatedAt)}
       />
@@ -136,10 +137,13 @@ async function Overview() {
 
 function VotingCard({
   edition,
+  name,
   results,
   generatedAt,
 }: {
   edition: EditionListItem;
+  /** Nome e ano da edição ativa. */
+  name: string;
   generatedAt: string;
   results: Awaited<ReturnType<typeof getResults>>;
 }) {
@@ -151,13 +155,16 @@ function VotingCard({
   return (
     <section className="flex flex-wrap items-center justify-between gap-5 rounded-xl bg-card p-6">
       <div>
-        <h2 className="flex items-center gap-2.5 text-[1.375rem] font-black">
-          <span
-            aria-hidden
-            className={cn("size-3 shrink-0 rounded-full", dot)}
-          />
-          {title}
-        </h2>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 className="text-[1.375rem] leading-tight font-black">{name}</h2>
+          <span className="inline-flex items-center gap-2 rounded-full border bg-secondary py-1 pr-3 pl-2.5 text-sm font-bold">
+            <span
+              aria-hidden
+              className={cn("size-3 shrink-0 rounded-full", dot)}
+            />
+            {title}
+          </span>
+        </div>
         <p className="mt-1.5 text-muted-foreground">{help}</p>
         {results && (
           <ResultsDialog
