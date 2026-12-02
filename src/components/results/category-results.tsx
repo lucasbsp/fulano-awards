@@ -38,7 +38,7 @@ export function CategoryResults({ category }: { category: CategoryResultDTO }) {
                     {row.name}
                     {row.isWinner &&
                       (isTie ? (
-                        <Badge variant="outline" className="border-primary text-primary">
+                        <Badge variant="outline" className="border-primary/40 bg-primary/20 text-foreground">
                           Empate
                         </Badge>
                       ) : (
