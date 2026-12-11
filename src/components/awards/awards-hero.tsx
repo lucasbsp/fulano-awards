@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { Countdown } from "@/components/awards/countdown";
 import { DEFAULT_PRIMARY_COLOR, editionTones } from "@/lib/colors";
 import type { CatalogDTO, VotingStatus } from "@/lib/types";
 
@@ -143,6 +144,8 @@ type HeroProps = {
   accentColor?: string | null;
   bannerColor?: string | null;
   bannerUrl?: string | null;
+  /** Abaixo do selo (contagem regressiva). */
+  children?: ReactNode;
 };
 
 export function Hero({
@@ -152,6 +155,7 @@ export function Hero({
   accentColor = null,
   bannerColor = null,
   bannerUrl = null,
+  children,
 }: HeroProps) {
   return (
     <HeroFrame
@@ -168,6 +172,7 @@ export function Hero({
       <p className="awards-3d mx-auto mt-6 w-fit border-2 border-(--edition-outline) bg-(--edition) px-6 py-3 text-base font-bold tracking-widest text-(--edition-label) uppercase [--edge:var(--edition-outline)] sm:text-xl">
         {label}
       </p>
+      {children}
     </HeroFrame>
   );
 }
@@ -188,11 +193,15 @@ export function AwardsHero({
       accentColor={accentColor}
       bannerColor={bannerColor}
       bannerUrl={bannerUrl}
-    />
+    >
+      <Countdown edition={edition} slot="banner" />
+    </Hero>
   );
 }
 
 type NoticeProps = {
+  /** Para a contagem regressiva dentro da caixa dourada. */
+  edition: NonNullable<CatalogDTO>["edition"];
   status: VotingStatus;
   signedIn: boolean;
   voted: number;
@@ -247,6 +256,7 @@ export function AwardsNotice(props: NoticeProps) {
             o encerramento.
           </p>
         )}
+        <Countdown edition={props.edition} slot="box" />
       </NoticeBox>
       <div className="mt-8 flex flex-col items-center gap-4 text-center text-xl text-primary sm:flex-row sm:justify-between sm:text-left">
         <p role="status">{progressText(props)}</p>

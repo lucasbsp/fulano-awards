@@ -18,6 +18,7 @@ import {
   MAX_ABOUT_WORK_TITLE_LENGTH,
   safeHttpsUrl,
 } from "@/lib/about";
+import { COUNTDOWN_MODES, parseBrasiliaLocal } from "@/lib/schedule";
 import { MAX_SITE_NAME_LENGTH } from "@/lib/site";
 
 z.config(z.locales.pt());
@@ -203,6 +204,62 @@ export const editionSchema = z.object({
   accentColor: optionalColor,
   bannerColor: optionalColor,
 });
+
+/** Data/hora de Brasília (datetime-local) opcional; vazio vira `null`. */
+const optionalBrasiliaDate = z
+  .string()
+  .trim()
+  .transform((value, ctx) => {
+    if (value === "") return null;
+    const date = parseBrasiliaLocal(value);
+    if (!date) ctx.addIssue({ code: "custom", message: "Informe uma data e hora válidas." });
+    return date;
+  });
+
+const futureMessage = "Informe uma data e hora no futuro.";
+
+/** Agendamento da edição; `now` é injetável nos testes. */
+export function buildScheduleSchema(now: () => Date = () => new Date()) {
+  return z
+    .object({
+      id: idSchema,
+      opensAt: optionalBrasiliaDate,
+      closesAt: optionalBrasiliaDate,
+      countdownMode: z.enum(COUNTDOWN_MODES, {
+        error: "Escolha como mostrar a contagem.",
+      }),
+    })
+    .superRefine((value, ctx) => {
+      const { opensAt, closesAt } = value;
+      if (closesAt && closesAt.getTime() <= now().getTime()) {
+        ctx.addIssue({ code: "custom", path: ["closesAt"], message: futureMessage });
+      }
+      if (opensAt && closesAt && closesAt.getTime() <= opensAt.getTime()) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["closesAt"],
+          message: "O encerramento precisa ser depois da abertura.",
+        });
+      }
+    });
+}
+
+export const scheduleSchema = buildScheduleSchema();
+
+/** Escolha ao reabrir uma votação cujo prazo já passou. */
+export const reopenSchema = z
+  .object({
+    reopen: z.enum(["new-deadline", "no-deadline"]).optional(),
+    closesAt: optionalBrasiliaDate.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.reopen !== "new-deadline") return;
+    if (!value.closesAt) {
+      ctx.addIssue({ code: "custom", path: ["closesAt"], message: "Informe o novo prazo." });
+    } else if (value.closesAt.getTime() <= Date.now()) {
+      ctx.addIssue({ code: "custom", path: ["closesAt"], message: futureMessage });
+    }
+  });
 
 export const categorySchema = z.object({
   id: optionalId,

@@ -10,11 +10,15 @@ import {
 } from "vitest";
 import { closeDb, type Db } from "@/db";
 import { editions } from "@/db/schema";
+import { toBrasiliaLocal } from "@/lib/schedule";
+import { getActiveEdition, listEditions } from "@/lib/queries";
 import { createTestDb } from "@/test/db";
 import {
   activateEdition,
   createEdition,
   deactivateEdition,
+  saveEditionSchedule,
+  setVotingStatus,
   updateEdition,
 } from "./editions";
 
@@ -171,5 +175,148 @@ describe("cor do banner", () => {
       .where(eq(editions.name, "Nova"));
     expect(created.bannerColor).toBe("#00ff00");
     await db.delete(editions).where(eq(editions.name, "Nova"));
+  });
+});
+
+describe("agendamento", () => {
+  const HOUR = 3_600_000;
+  const at = (hours: number) => new Date(Date.now() + hours * HOUR);
+  const local = (hours: number) => toBrasiliaLocal(at(hours));
+
+  const row = async () => {
+    const [value] = await db
+      .select({
+        status: editions.votingStatus,
+        opensAt: editions.opensAt,
+        closesAt: editions.closesAt,
+        countdownMode: editions.countdownMode,
+      })
+      .from(editions)
+      .where(eq(editions.id, id));
+    return value;
+  };
+
+  const scheduleForm = (fields: Record<string, string>) => {
+    const data = new FormData();
+    const values = { id: String(id), opensAt: "", closesAt: "", countdownMode: "box", ...fields };
+    for (const [key, value] of Object.entries(values)) data.append(key, value);
+    return data;
+  };
+
+  beforeEach(async () => {
+    await db.update(editions).set({ opensAt: null, closesAt: null, countdownMode: "banner" });
+  });
+
+  it("fechar à mão limpa só o prazo; reativar limpa tudo", async () => {
+    await db.update(editions).set({ opensAt: at(-5), closesAt: at(5) });
+    expect(await setVotingStatus(id, "closed")).toEqual({ ok: true, data: null });
+    const closed = await row();
+    expect(closed.status).toBe("closed");
+    expect(closed.closesAt).toBeNull();
+    expect(closed.opensAt).not.toBeNull();
+
+    await db.update(editions).set({ opensAt: at(2), closesAt: at(5) });
+    await deactivateEdition(id);
+    await activateEdition(id);
+    expect(await row()).toMatchObject({ status: "draft", opensAt: null, closesAt: null });
+  });
+
+  it("reabrir sem prazo vencido mantém o comportamento atual", async () => {
+    await db.update(editions).set({ votingStatus: "closed", closesAt: at(5) });
+    expect(await setVotingStatus(id, "open")).toEqual({ ok: true, data: null });
+    expect(await row()).toMatchObject({ status: "open" });
+    await db.update(editions).set({ votingStatus: "closed", closesAt: null });
+    expect(await setVotingStatus(id, "open")).toEqual({ ok: true, data: null });
+  });
+
+  it("reabrir com prazo vencido pede a escolha", async () => {
+    await db.update(editions).set({ votingStatus: "open", closesAt: at(-1) });
+    expect(await setVotingStatus(id, "open")).toMatchObject({
+      ok: false,
+      error: "deadline_choice_required",
+    });
+    expect((await row()).closesAt).not.toBeNull();
+
+    // Novo prazo exige data futura.
+    expect(
+      await setVotingStatus(id, "open", { reopen: "new-deadline", closesAt: local(-2) }),
+    ).toMatchObject({ ok: false, error: "invalid" });
+    expect(await setVotingStatus(id, "open", { reopen: "new-deadline" })).toMatchObject({
+      ok: false,
+    });
+
+    expect(
+      await setVotingStatus(id, "open", { reopen: "new-deadline", closesAt: local(24) }),
+    ).toEqual({ ok: true, data: null });
+    const reopened = await row();
+    expect(reopened.status).toBe("open");
+    expect(reopened.closesAt!.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("reabrir sem prazo limpa o prazo vencido", async () => {
+    await db.update(editions).set({ votingStatus: "closed", closesAt: at(-1) });
+    expect(await setVotingStatus(id, "open", { reopen: "no-deadline" })).toEqual({
+      ok: true,
+      data: null,
+    });
+    expect(await row()).toMatchObject({ status: "open", closesAt: null });
+  });
+
+  it("salva o agendamento e converte de Brasília para UTC", async () => {
+    await db.update(editions).set({ votingStatus: "draft" });
+    const result = await saveEditionSchedule(
+      {},
+      scheduleForm({ opensAt: local(24), closesAt: local(48) }),
+    );
+    expect(result).toMatchObject({ ok: true });
+    const saved = await row();
+    expect(saved.countdownMode).toBe("box");
+    expect(saved.opensAt!.getTime() - Date.now()).toBeGreaterThan(23 * HOUR);
+    expect(saved.closesAt!.getTime()).toBeGreaterThan(saved.opensAt!.getTime());
+  });
+
+  it("recusa prazo no passado, ordem invertida e abertura passada em rascunho", async () => {
+    await db.update(editions).set({ votingStatus: "draft" });
+    const past = await saveEditionSchedule({}, scheduleForm({ closesAt: local(-1) }));
+    expect(past.fieldErrors?.closesAt).toBeTruthy();
+    const order = await saveEditionSchedule(
+      {},
+      scheduleForm({ opensAt: local(10), closesAt: local(5) }),
+    );
+    expect(order.fieldErrors?.closesAt).toBeTruthy();
+    const opening = await saveEditionSchedule({}, scheduleForm({ opensAt: local(-1) }));
+    expect(opening.fieldErrors?.opensAt).toBeTruthy();
+    expect(await row()).toMatchObject({ opensAt: null, closesAt: null });
+  });
+
+  it("ignora a abertura com a votação aberta e recusa prazo com ela encerrada", async () => {
+    await db.update(editions).set({ votingStatus: "open" });
+    await saveEditionSchedule({}, scheduleForm({ opensAt: local(5), closesAt: local(10) }));
+    expect(await row()).toMatchObject({ status: "open", opensAt: null });
+
+    await db.update(editions).set({ votingStatus: "closed", closesAt: null });
+    const result = await saveEditionSchedule({}, scheduleForm({ closesAt: local(10) }));
+    expect(result.fieldErrors?.closesAt).toBeTruthy();
+  });
+
+  it("grava a abertura que já aconteceu pelo relógio antes de mudar as datas", async () => {
+    await db.update(editions).set({ votingStatus: "draft", opensAt: at(-2) });
+    await saveEditionSchedule({}, scheduleForm({ closesAt: local(10) }));
+    expect(await row()).toMatchObject({ status: "open", opensAt: null });
+  });
+
+  it("a leitura da edição ativa traz o status efetivo, o agendamento e a hora do banco", async () => {
+    await db.update(editions).set({ votingStatus: "draft", opensAt: at(-1), closesAt: at(3) });
+    const open = await getActiveEdition();
+    expect(open).toMatchObject({ votingStatus: "open", countdownMode: "banner" });
+    expect(open!.opensAt).toBe(new Date(open!.opensAt!).toISOString());
+    expect(Math.abs(new Date(open!.serverNow).getTime() - Date.now())).toBeLessThan(60_000);
+
+    await db.update(editions).set({ votingStatus: "open", opensAt: null, closesAt: at(-1) });
+    expect((await getActiveEdition())!.votingStatus).toBe("closed");
+    expect((await listEditions())[0].votingStatus).toBe("closed");
+
+    await db.update(editions).set({ votingStatus: "draft", opensAt: at(2), closesAt: null });
+    expect((await getActiveEdition())!.votingStatus).toBe("draft");
   });
 });

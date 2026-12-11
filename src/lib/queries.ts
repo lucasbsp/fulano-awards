@@ -21,6 +21,7 @@ import {
   safeHttpsUrl,
 } from "@/lib/about";
 import { normalizeHex } from "@/lib/colors";
+import { effectiveStatusSql, serverNowSql } from "@/lib/edition-status";
 import { isUndefinedTable } from "@/lib/db-errors";
 import { safeImageSrc } from "@/lib/image-input";
 import { DEFAULT_SITE_NAME } from "@/lib/site";
@@ -81,15 +82,20 @@ export type GameDetail = {
 };
 
 // Cores e links são conferidos também na leitura: o valor vai para CSS e <img>.
+// Datas do agendamento viram ISO UTC (texto) para cruzar a fronteira servidor/cliente.
 function withSafeEditionVisual<
   T extends {
     accentColor: string | null;
     bannerColor: string | null;
     bannerUrl: string | null;
+    opensAt: Date | null;
+    closesAt: Date | null;
   },
->(edition: T): T {
+>(edition: T) {
   return {
     ...edition,
+    opensAt: edition.opensAt?.toISOString() ?? null,
+    closesAt: edition.closesAt?.toISOString() ?? null,
     accentColor: normalizeHex(edition.accentColor),
     bannerColor: normalizeHex(edition.bannerColor),
     bannerUrl: safeImageSrc(edition.bannerUrl),
@@ -296,7 +302,11 @@ export async function getActiveEdition(): Promise<EditionInfo | null> {
       id: editions.id,
       name: editions.name,
       year: editions.year,
-      votingStatus: editions.votingStatus,
+      votingStatus: effectiveStatusSql,
+      opensAt: editions.opensAt,
+      closesAt: editions.closesAt,
+      countdownMode: editions.countdownMode,
+      serverNow: serverNowSql,
       accentColor: editions.accentColor,
       bannerColor: editions.bannerColor,
       bannerUrl: editions.bannerUrl,
@@ -387,7 +397,11 @@ export async function listEditions(): Promise<EditionListItem[]> {
         id: editions.id,
         name: editions.name,
         year: editions.year,
-        votingStatus: editions.votingStatus,
+        votingStatus: effectiveStatusSql,
+        opensAt: editions.opensAt,
+        closesAt: editions.closesAt,
+        countdownMode: editions.countdownMode,
+        serverNow: serverNowSql,
         isActive: editions.isActive,
         accentColor: editions.accentColor,
         bannerColor: editions.bannerColor,

@@ -60,7 +60,7 @@ async function setEdition(values: Partial<typeof editions.$inferInsert>) {
 beforeEach(async () => {
   session.userId = "user-1";
   await db.delete(votes);
-  await setEdition({ votingStatus: "open", isActive: true });
+  await setEdition({ votingStatus: "open", isActive: true, opensAt: null, closesAt: null });
 });
 
 const vote = (gameId: number) => castVote({ categoryId: ids.category, gameId });
@@ -95,6 +95,26 @@ describe("castVote", () => {
     await setEdition({ votingStatus });
     expect(await vote(ids.gameA)).toMatchObject({ ok: false, error: "voting_closed" });
     expect(await db.select().from(votes)).toHaveLength(0);
+  });
+
+  it("recusa depois do prazo, mesmo com o status gravado ainda aberto", async () => {
+    await setEdition({ votingStatus: "open", opensAt: null, closesAt: new Date(Date.now() - 60_000) });
+    expect(await vote(ids.gameA)).toMatchObject({ ok: false, error: "voting_closed" });
+    expect(await db.select().from(votes)).toHaveLength(0);
+  });
+
+  it("aceita antes do prazo e quando a abertura agendada já chegou", async () => {
+    await setEdition({ votingStatus: "open", opensAt: null, closesAt: new Date(Date.now() + 3_600_000) });
+    expect(await vote(ids.gameA)).toEqual({ ok: true, data: null });
+    await db.delete(votes);
+    await setEdition({
+      votingStatus: "draft",
+      opensAt: new Date(Date.now() - 60_000),
+      closesAt: null,
+    });
+    expect(await vote(ids.gameA)).toEqual({ ok: true, data: null });
+    await setEdition({ opensAt: new Date(Date.now() + 3_600_000) });
+    expect(await vote(ids.gameB)).toMatchObject({ ok: false, error: "voting_closed" });
   });
 
   it("recusa em edição inativa", async () => {
@@ -170,6 +190,13 @@ describe("removeVote", () => {
       expect(await db.select().from(votes)).toHaveLength(1);
     },
   );
+
+  it("recusa a retirada depois do prazo", async () => {
+    await vote(ids.gameA);
+    await setEdition({ votingStatus: "open", opensAt: null, closesAt: new Date(Date.now() - 60_000) });
+    expect(await remove()).toMatchObject({ ok: false, error: "voting_closed" });
+    expect(await db.select().from(votes)).toHaveLength(1);
+  });
 
   it("recusa entrada inválida e categoria que não existe", async () => {
     await vote(ids.gameA);

@@ -6,12 +6,15 @@ import { getDb } from "@/db";
 import { categories, editions } from "@/db/schema";
 import { requireAdmin } from "@/lib/dal";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { effectiveStatusSql, serverNowSql } from "@/lib/edition-status";
 import { deleteStoredImage, resolveImage } from "@/lib/storage";
 import type { ActionResult, FormState } from "@/lib/types";
 import {
+  buildScheduleSchema,
   editionSchema,
   fieldErrorsFrom,
   idSchema,
+  reopenSchema,
   textField,
   votingStatusSchema,
 } from "@/lib/validation";
@@ -118,7 +121,7 @@ export async function updateEdition(_prev: FormState, formData: FormData): Promi
   return { ok: true, message: "Edição salva." };
 }
 
-/** Por segurança, a edição reativada volta a Rascunho: a votação só abre de propósito. */
+/** Por segurança, a edição reativada volta a Rascunho, sem agendamento: a votação só abre de propósito. */
 export async function activateEdition(id: number): Promise<ActionResult<null>> {
   await requireAdmin("/admin");
   const parsed = idSchema.safeParse(id);
@@ -141,7 +144,7 @@ export async function activateEdition(id: number): Promise<ActionResult<null>> {
     .where(and(eq(editions.isActive, true), ne(editions.id, edition.id)));
   await db
     .update(editions)
-    .set({ isActive: true, votingStatus: "draft" })
+    .set({ isActive: true, votingStatus: "draft", opensAt: null, closesAt: null })
     .where(eq(editions.id, edition.id));
 
   refresh();
@@ -169,7 +172,32 @@ export async function deactivateEdition(id: number): Promise<ActionResult<null>>
   return { ok: true, data: null };
 }
 
-export async function setVotingStatus(id: number, status: string): Promise<ActionResult<null>> {
+/** Lê o estado da edição com o relógio do banco (para decidir transições e prazos). */
+async function readScheduleState(id: number) {
+  const db = await getDb();
+  const [row] = await db
+    .select({
+      stored: editions.votingStatus,
+      effective: effectiveStatusSql,
+      opensAt: editions.opensAt,
+      closesAt: editions.closesAt,
+      now: serverNowSql,
+    })
+    .from(editions)
+    .where(eq(editions.id, id));
+  return row ? { ...row, now: new Date(row.now) } : null;
+}
+
+/**
+ * Muda o status à mão. Fechar limpa o prazo (closes_at); voltar a rascunho
+ * limpa o agendamento todo. Reabrir com o prazo já vencido exige a escolha
+ * `reopen`: "new-deadline" (com `closesAt`, horário de Brasília) ou "no-deadline".
+ */
+export async function setVotingStatus(
+  id: number,
+  status: string,
+  options?: { reopen?: string; closesAt?: string },
+): Promise<ActionResult<null>> {
   await requireAdmin();
   const parsedId = idSchema.safeParse(id);
   const parsedStatus = votingStatusSchema.safeParse(status);
@@ -177,16 +205,95 @@ export async function setVotingStatus(id: number, status: string): Promise<Actio
     return { ok: false, error: "invalid", message: "Dados inválidos." };
   }
 
+  const state = await readScheduleState(parsedId.data);
+  if (!state) return notFoundResult;
+
+  // Fechar não mexe em opens_at; abrir e rascunho o limpam (já não valem).
+  let changes: Partial<typeof editions.$inferInsert> = { votingStatus: parsedStatus.data };
+  if (parsedStatus.data === "closed") {
+    changes = { ...changes, closesAt: null };
+  } else if (parsedStatus.data === "draft") {
+    changes = { ...changes, opensAt: null, closesAt: null };
+  } else {
+    const expired = state.closesAt !== null && state.closesAt <= state.now;
+    changes = { ...changes, opensAt: null };
+    if (expired) {
+      const choice = reopenSchema.safeParse(options ?? {});
+      if (!choice.success) {
+        return { ok: false, error: "invalid", message: choice.error.issues[0].message };
+      }
+      if (!choice.data.reopen) {
+        return {
+          ok: false,
+          error: "deadline_choice_required",
+          message: "O prazo desta votação já passou. Defina um novo prazo ou reabra sem prazo.",
+        };
+      }
+      changes = {
+        ...changes,
+        closesAt: choice.data.reopen === "new-deadline" ? (choice.data.closesAt ?? null) : null,
+      };
+    }
+  }
+
   const db = await getDb();
   const updated = await db
     .update(editions)
-    .set({ votingStatus: parsedStatus.data })
+    .set(changes)
     .where(eq(editions.id, parsedId.data))
     .returning({ id: editions.id });
   if (updated.length === 0) return notFoundResult;
 
   refresh();
   return { ok: true, data: null };
+}
+
+/**
+ * Salva o agendamento (campos `id`, `opensAt`, `closesAt`, `countdownMode`;
+ * datas em horário de Brasília, "AAAA-MM-DDTHH:mm", vazio = sem data). A abertura
+ * só vale em rascunho; transições já vencidas são gravadas antes, para o
+ * agendamento antigo não reverter o status.
+ */
+export async function saveEditionSchedule(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin("/admin");
+  const parsed = buildScheduleSchema().safeParse({
+    id: textField(formData, "id"),
+    opensAt: textField(formData, "opensAt"),
+    closesAt: textField(formData, "closesAt"),
+    countdownMode: textField(formData, "countdownMode"),
+  });
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
+  const { id, countdownMode } = parsed.data;
+  let { opensAt, closesAt } = parsed.data;
+
+  const state = await readScheduleState(id);
+  if (!state) return { message: "Edição não encontrada." };
+
+  // Grava o que já aconteceu pelo relógio (ex.: abriu sozinha) antes de mudar as datas.
+  const status = state.effective;
+  if (status === "closed" && closesAt) {
+    return { fieldErrors: { closesAt: "Reabra a votação para definir um novo prazo." } };
+  }
+  if (status === "draft") {
+    if (opensAt && opensAt <= state.now) {
+      return { fieldErrors: { opensAt: "Informe uma data e hora no futuro." } };
+    }
+  } else {
+    opensAt = null;
+  }
+  if (status === "closed") closesAt = null;
+
+  const db = await getDb();
+  await db
+    .update(editions)
+    .set({ votingStatus: status, opensAt, closesAt, countdownMode })
+    .where(eq(editions.id, id));
+
+  refresh();
+  return { ok: true, message: "Agendamento salvo." };
 }
 
 export async function deleteEdition(id: number): Promise<ActionResult<null>> {

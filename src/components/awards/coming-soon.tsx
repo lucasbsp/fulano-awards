@@ -17,12 +17,20 @@ const steps = [
   },
 ];
 
-export function ComingSoon({ notice }: { notice: string }) {
+export function ComingSoon({
+  notice,
+  children,
+}: {
+  notice: string;
+  /** Dentro da caixa dourada, abaixo do aviso (contagem regressiva). */
+  children?: React.ReactNode;
+}) {
   return (
     <>
       <div className="mx-auto w-full max-w-[1200px] px-4 py-8">
         <NoticeBox>
           <p>{notice}</p>
+          {children}
         </NoticeBox>
       </div>
 

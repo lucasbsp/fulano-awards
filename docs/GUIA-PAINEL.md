@@ -33,6 +33,34 @@ Um jogo só aparece no site se estiver **em pelo menos uma categoria** da ediç�
 | **Visualizar planilha** | mostra os números na tela |
 | **Exportar CSV** | baixa a planilha (abre no Excel), com Edição, Ano, Categoria, Jogo, Votos e Percentual |
 
+## Agendar abertura e encerramento
+
+Em vez de abrir e encerrar a votação na hora certa, você pode deixar o site fazer isso sozinho. Em **Visão geral**, clique em **Agendar** (no cartão da votação ou na linha da edição) e preencha:
+
+- **Abre automaticamente em:** a votação abre sozinha nesse momento. Só aparece enquanto a edição está em **Rascunho**.
+- **Encerra automaticamente em:** a votação encerra sozinha e os resultados ficam públicos.
+
+Os campos são opcionais, e **Limpar** esvazia cada um. Dá para agendar só a abertura, só o encerramento ou os dois.
+
+**Horário.** Datas e horas valem no horário de Brasília, não importa onde você ou os eleitores estejam. Em **Visão geral** o agendamento aparece escrito, por exemplo "Encerra em 20/12 às 23:59" ou "Encerrada automaticamente em 20/12 às 23:59". Não precisa deixar o painel aberto: a virada acontece no horário combinado.
+
+**Contagem regressiva para os eleitores.** Escolha uma das três opções em **Agendar**:
+
+| Opção | O que o público vê |
+|---|---|
+| **Não mostrar** | só uma linha com a data, por exemplo "Encerra em 20/12/2026 às 23:59" |
+| **Dentro do banner** | caixas grandes com dias, horas, minutos e segundos logo abaixo do selo de status |
+| **Dentro da caixa dourada** | a mesma contagem, mais discreta, dentro do aviso "Escolha o seu favorito…" |
+
+Na última hora a contagem fica vermelha com o texto "Últimos minutos para votar". Sem nenhuma data agendada, o site fica exatamente como era.
+
+**Reabrir depois do prazo.** Se a votação encerrou pelo prazo e você clica em **Reabrir votação**, o painel pergunta o que fazer:
+
+- **Definir um novo prazo:** informe a nova data e hora de encerramento.
+- **Reabrir sem prazo:** a votação fica aberta até você clicar em **Encerrar votação**.
+
+**O agendamento é limpo** quando você encerra a votação à mão, volta a rascunho ou ativa uma edição de novo (ela sempre volta como Rascunho). Se precisar, agende outra vez.
+
 ## Várias edições
 
 Na tabela **Edições**:

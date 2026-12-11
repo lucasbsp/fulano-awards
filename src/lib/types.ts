@@ -28,7 +28,14 @@ export type EditionDTO = {
   id: number;
   name: string;
   year: number;
+  /** Status efetivo (já considera o agendamento; ver src/lib/schedule.ts). */
   votingStatus: VotingStatus;
+  /** Agendamento em ISO UTC; `null` = sem agendamento. */
+  opensAt: string | null;
+  closesAt: string | null;
+  countdownMode: "none" | "banner" | "box";
+  /** Hora do banco (ISO UTC): a contagem não depende do relógio do visitante. */
+  serverNow: string;
   /** Visual próprio; `null` = padrão. */
   accentColor: string | null;
   /** Fundo do banner, só sem imagem; `null` = cor padrão fixa. */
@@ -109,7 +116,7 @@ export type ActionResult<T> =
   | { ok: true; data: T }
   | {
       ok: false;
-      error: "unauthenticated" | "forbidden" | "voting_closed" | "invalid" | "conflict";
+      error: "unauthenticated" | "forbidden" | "voting_closed" | "invalid" | "conflict" | "deadline_choice_required";
       message: string;
     };
 

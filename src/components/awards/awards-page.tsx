@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { castVote, removeVote } from "@/actions/vote";
 import { AboutIntro } from "@/components/about/about-intro";
 import { AwardsHero, AwardsNotice, Hero } from "@/components/awards/awards-hero";
+import { Countdown } from "@/components/awards/countdown";
 import { CategoryCarousel } from "@/components/awards/category-carousel";
 import { CategorySection } from "@/components/awards/category-section";
 import { ComingSoon } from "@/components/awards/coming-soon";
@@ -160,7 +161,9 @@ export function AwardsPage({ catalog, viewer, siteName, about }: Props) {
       <>
         <AwardsHero edition={edition} />
         <AboutIntro about={about} />
-        <ComingSoon notice="A votação ainda não começou." />
+        <ComingSoon notice="A votação ainda não começou.">
+          <Countdown edition={edition} slot="box" />
+        </ComingSoon>
       </>
     );
   }
@@ -252,6 +255,7 @@ export function AwardsPage({ catalog, viewer, siteName, about }: Props) {
       <AwardsHero edition={edition} />
       <AboutIntro about={about} />
       <AwardsNotice
+        edition={edition}
         status={edition.votingStatus}
         signedIn={viewer.signedIn}
         voted={voted.size}

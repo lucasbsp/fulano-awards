@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { categories, categoryGames, editions, votes } from "@/db/schema";
 import { getViewer } from "@/lib/dal";
+import { effectiveStatusSql } from "@/lib/edition-status";
 import { isForeignKeyViolation } from "@/lib/db-errors";
 import type { ActionResult } from "@/lib/types";
 import { voteSchema } from "@/lib/validation";
@@ -35,7 +36,7 @@ export async function castVote(input: {
 
   const db = await getDb();
   const [nominee] = await db
-    .select({ isActive: editions.isActive, status: editions.votingStatus })
+    .select({ isActive: editions.isActive, status: effectiveStatusSql })
     .from(categoryGames)
     .innerJoin(categories, eq(categories.id, categoryGames.categoryId))
     .innerJoin(editions, eq(editions.id, categories.editionId))
@@ -75,7 +76,7 @@ export async function removeVote(input: { categoryId: number }): Promise<ActionR
 
   const db = await getDb();
   const [category] = await db
-    .select({ isActive: editions.isActive, status: editions.votingStatus })
+    .select({ isActive: editions.isActive, status: effectiveStatusSql })
     .from(categories)
     .innerJoin(editions, eq(editions.id, categories.editionId))
     .where(eq(categories.id, categoryId))

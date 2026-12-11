@@ -141,6 +141,11 @@ export const editions = pgTable(
     accentColor: text("accent_color"),
     bannerColor: text("banner_color"),
     bannerUrl: text("banner_url"),
+    /** Agendamento (gravado em UTC); nulo = sem agendamento. Ver src/lib/schedule.ts. */
+    opensAt: timestamp("opens_at", { withTimezone: true }),
+    closesAt: timestamp("closes_at", { withTimezone: true }),
+    /** Contagem regressiva na tela: nenhuma, faixa ou caixa. */
+    countdownMode: text("countdown_mode").$type<"none" | "banner" | "box">().notNull().default("banner"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -148,6 +153,11 @@ export const editions = pgTable(
     uniqueIndex("editions_one_active_idx")
       .on(t.isActive)
       .where(sql`${t.isActive} = true`),
+    check("editions_countdown_mode", sql`${t.countdownMode} in ('none', 'banner', 'box')`),
+    check(
+      "editions_schedule_order",
+      sql`${t.opensAt} is null or ${t.closesAt} is null or ${t.closesAt} > ${t.opensAt}`,
+    ),
   ],
 );
 

@@ -6,6 +6,8 @@ import {
 import { ConfirmAction } from "@/components/admin/confirm-action";
 import { EditionFormDialog } from "@/components/admin/edition-form-dialog";
 import { deletedVotesWarning, plural } from "@/components/admin/format";
+import { ScheduleDialog } from "@/components/admin/schedule-dialog";
+import { scheduleSummary } from "@/lib/countdown";
 import type { EditionListItem } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -87,6 +89,11 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
                       {edition.isActive && "Ativa · "}
                       {statusLabels[edition.votingStatus]}
                     </span>
+                    {scheduleSummary(edition, new Date(edition.serverNow)) && (
+                      <span className="mt-1 block text-xs text-muted-foreground max-sm:text-[0.8125rem]">
+                        {scheduleSummary(edition, new Date(edition.serverNow))}
+                      </span>
+                    )}
                   </td>
                   <td className="max-sm:mt-1 max-sm:text-[0.8125rem] max-sm:text-muted-foreground">
                     <span className="max-sm:hidden">
@@ -130,6 +137,10 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
                         />
                       )}
                       <EditionFormDialog edition={edition} />
+                      <ScheduleDialog
+                        edition={edition}
+                        triggerClassName="text-primary max-sm:min-h-11 max-sm:flex-1 max-sm:rounded-md max-sm:border max-sm:border-border"
+                      />
                       {!edition.isActive && (
                         <ConfirmAction
                           label="Excluir"

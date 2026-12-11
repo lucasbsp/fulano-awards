@@ -1,10 +1,12 @@
-import { DownloadIcon } from "lucide-react";
+import { CalendarClockIcon, DownloadIcon } from "lucide-react";
 import { Suspense } from "react";
 import { setVotingStatus } from "@/actions/admin/editions";
 import { ActionButton } from "@/components/admin/action-button";
 import { ConfirmAction } from "@/components/admin/confirm-action";
 import { CsvPreview } from "@/components/admin/csv-preview";
 import { EditionsTable } from "@/components/admin/editions-table";
+import { OpenVotingButton } from "@/components/admin/open-voting-button";
+import { ScheduleDialog } from "@/components/admin/schedule-dialog";
 import { ResultsDialog } from "@/components/admin/results-dialog";
 import { PageHeader } from "@/components/admin/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,6 +16,7 @@ import {
   formatGeneratedAtLong,
   resultsFileName,
 } from "@/lib/csv";
+import { scheduleSummary } from "@/lib/countdown";
 import { requireAdmin } from "@/lib/dal";
 import { getResults, listEditions, type EditionListItem } from "@/lib/queries";
 import type { VotingStatus } from "@/lib/types";
@@ -151,6 +154,7 @@ function VotingCard({
 }) {
   const status = edition.votingStatus;
   const { title, help, dot } = statuses[status];
+  const summary = scheduleSummary(edition, new Date(edition.serverNow));
   const change = (value: VotingStatus) =>
     setVotingStatus.bind(null, edition.id, value);
 
@@ -168,6 +172,12 @@ function VotingCard({
           </span>
         </div>
         <p className="mt-1.5 text-muted-foreground">{help}</p>
+        {summary && (
+          <p className="mt-1 flex items-center gap-1.5 font-bold">
+            <CalendarClockIcon aria-hidden className="size-4 shrink-0 text-primary" />
+            {summary}
+          </p>
+        )}
         {results && (
           <ResultsDialog
             results={results}
@@ -193,16 +203,20 @@ function VotingCard({
           </ActionButton>
         )}
         {status !== "open" && (
-          <ActionButton
+          <OpenVotingButton
             key="open"
+            editionId={edition.id}
             variant={status === "draft" ? "default" : "outline"}
-            size="xl"
             className="max-sm:min-h-11 max-sm:w-full"
-            action={change("open")}
-          >
-            {status === "draft" ? "Abrir votação" : "Reabrir votação"}
-          </ActionButton>
+            label={status === "draft" ? "Abrir votação" : "Reabrir votação"}
+          />
         )}
+        <ScheduleDialog
+          key="schedule"
+          edition={edition}
+          triggerVariant="outline"
+          triggerClassName="max-sm:min-h-11 max-sm:w-full"
+        />
         {/* Encerrar publica os resultados: pede confirmação. */}
         {status !== "closed" && (
           <ConfirmAction
