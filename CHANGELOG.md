@@ -8,6 +8,16 @@ As versões seguem o padrão `MAIOR.MENOR.CORREÇÃO`:
 
 Cada versão é uma tag no GitHub (`v1.0.0`). Para usar uma versão específica: `git clone --branch v1.0.0 https://github.com/lucasbsp/fulano-awards.git`
 
+## 1.2.0 — 11 de dezembro de 2026
+
+Funcionalidade nova, **sem efeito até você configurar**: quem atualiza e não envia nada continua com o mesmo ícone de antes. O banco se atualiza sozinho na publicação (a mudança só acrescenta uma coluna), e os dados existentes continuam.
+
+**Ícone do site (favicon)**
+- Em **Identidade visual**, o novo campo "Ícone do site (favicon)" troca o ícone que aparece na aba do navegador. Aceita arquivo PNG, JPEG, WebP, AVIF ou ICO de até 4 MB, ou um link `https` (SVG só por link). O `.ico` vale apenas nesse campo.
+- Trocar a imagem apaga a anterior, e **Restaurar padrão** volta ao ícone original.
+- O ícone padrão passou de `src/app/favicon.ico` para `public/favicon.ico`, com o mesmo endereço `/favicon.ico`. Quem trocou esse arquivo na própria cópia pode ter um conflito ao sincronizar: mantenha o seu arquivo em `public/favicon.ico`, ou use o novo campo do painel.
+- Os navegadores guardam o ícone em cache, então a troca pode demorar um pouco para aparecer.
+
 ## 1.1.0 — 11 de dezembro de 2026
 
 Duas funcionalidades novas, **desligadas por padrão**. Quem atualiza e não configura nada vê o site como antes, com uma diferença: um rodapé fino com o link da política de privacidade. Nenhuma ação é necessária: o banco se atualiza sozinho na publicação (veja "Atualizar meu fork/site" no [guia de publicação](docs/GUIA-PUBLICAR.md)). As duas mudanças só acrescentam tabelas e colunas, e os dados existentes continuam.
