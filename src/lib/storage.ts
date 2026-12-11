@@ -14,7 +14,10 @@ import {
 export class ImageError extends Error {}
 
 /** Confere o conteúdo: o tipo informado pelo navegador não é confiável. */
-function detectImage(bytes: Buffer): { ext: string; type: string } | null {
+function detectImage(
+  bytes: Buffer,
+  folder: ImageFolder,
+): { ext: string; type: string } | null {
   const ascii = (start: number, end: number) => bytes.toString("latin1", start, end);
 
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
@@ -24,6 +27,19 @@ function detectImage(bytes: Buffer): { ext: string; type: string } | null {
   if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return { ext: "webp", type: "image/webp" };
   if (ascii(4, 8) === "ftyp" && /avif|avis/.test(ascii(8, 32))) {
     return { ext: "avif", type: "image/avif" };
+  }
+  // ICO (e não CUR, que tem 02 no tipo): só no ícone do site, com ao menos 1 imagem
+  // e espaço para o cabeçalho (6) mais uma entrada (16).
+  if (
+    folder === "favicons" &&
+    bytes.length >= 22 &&
+    bytes[0] === 0 &&
+    bytes[1] === 0 &&
+    bytes[2] === 1 &&
+    bytes[3] === 0 &&
+    bytes.readUInt16LE(4) > 0
+  ) {
+    return { ext: "ico", type: "image/x-icon" };
   }
   return null;
 }
@@ -48,8 +64,14 @@ export async function saveImage(file: File, folder: ImageFolder): Promise<string
   if (file.size > MAX_COVER_BYTES) throw new ImageError("A imagem deve ter no máximo 4 MB.");
 
   const bytes = Buffer.from(await file.arrayBuffer());
-  const image = detectImage(bytes);
-  if (!image) throw new ImageError("Envie uma imagem JPEG, PNG, WebP ou AVIF.");
+  const image = detectImage(bytes, folder);
+  if (!image) {
+    throw new ImageError(
+      folder === "favicons"
+        ? "Envie uma imagem PNG, JPEG, WebP, AVIF ou ICO."
+        : "Envie uma imagem JPEG, PNG, WebP ou AVIF.",
+    );
+  }
 
   const fileName = `${folder}/${crypto.randomUUID()}.${image.ext}`;
 

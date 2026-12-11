@@ -32,6 +32,10 @@ type Props = {
   sizeHint?: string;
   /** Observações sobre a imagem. */
   recommendation: string;
+  /** Tipos de arquivo aceitos além dos de imagem comuns (ex.: ".ico"). */
+  extraAccept?: string[];
+  /** Texto dos formatos no modo Enviar; o padrão não cita ICO. */
+  uploadHint?: string;
   previewClassName: string;
   error?: string;
   /** Opções da imagem: só aparecem com Link ou Enviar. */
@@ -46,6 +50,8 @@ export function ImageField({
   currentUrl,
   sizeHint,
   recommendation,
+  extraAccept = [],
+  uploadHint = "JPEG, PNG, WebP ou AVIF de até 4 MB (SVG só por link).",
   previewClassName,
   error,
   children,
@@ -149,7 +155,7 @@ export function ImageField({
           name={`${name}File`}
           aria-label={`${label}: arquivo`}
           aria-describedby={`${id}-hint`}
-          accept={COVER_MIME_TYPES.join(",")}
+          accept={[...COVER_MIME_TYPES, ...extraAccept].join(",")}
           onChange={(event) => chooseFile(event.currentTarget)}
           className={FILE_INPUT_CLASS}
         />
@@ -160,8 +166,7 @@ export function ImageField({
         className="text-xs text-muted-foreground max-sm:text-[0.8125rem] max-sm:leading-relaxed"
       >
         {recommendation}{" "}
-        {mode === "upload" &&
-          "JPEG, PNG, WebP ou AVIF de até 4 MB (SVG só por link)."}
+        {mode === "upload" && uploadHint}
         {mode === "link" && "O link precisa começar com https://."}
       </p>
       <FieldError message={fileError ?? error} />

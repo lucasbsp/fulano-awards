@@ -16,10 +16,12 @@ const figtree = Figtree({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { siteName } = await getSiteSettings();
+  const { siteName, faviconUrl } = await getSiteSettings();
   return {
     title: { default: siteName, template: `%s | ${siteName}` },
     description: SITE_DESCRIPTION,
+    // Sempre explícito: o padrão fica em public/favicon.ico, não em src/app (que mandaria no icons).
+    icons: { icon: faviconUrl ?? "/favicon.ico" },
   };
 }
 

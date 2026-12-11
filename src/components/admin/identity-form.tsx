@@ -25,6 +25,7 @@ type Settings = {
   siteName: string | null;
   primaryColor: string | null;
   logoUrl: string | null;
+  faviconUrl: string | null;
 };
 
 type Props = { settings: Settings; edition: EditionDTO | null };
@@ -142,6 +143,18 @@ function Fields({
             onPreviewChange={setLogoUrl}
           />
 
+          <ImageField
+            name="favicon"
+            label="Ícone do site (favicon)"
+            sizeHint="64×64"
+            currentUrl={settings.faviconUrl}
+            extraAccept={[".ico", "image/x-icon", "image/vnd.microsoft.icon"]}
+            uploadHint="PNG, JPEG, WebP, AVIF ou ICO de até 4 MB (SVG só por link)."
+            recommendation="Imagem quadrada, de preferência PNG (ICO também serve), de pelo menos 64×64 px. Aparece na aba do navegador. Os navegadores guardam o ícone em cache, então a troca pode demorar a aparecer."
+            previewClassName="size-8 object-contain"
+            error={errors.favicon}
+          />
+
           <p className="text-muted-foreground max-sm:mt-4 max-sm:border-t max-sm:pt-4 max-sm:text-[0.8125rem] max-sm:leading-relaxed">
             A cor do título e o banner da edição ficam em{" "}
             <Link href="/admin" className="underline">
@@ -156,7 +169,7 @@ function Fields({
             <ConfirmAction
               label="Restaurar padrão"
               title="Restaurar o padrão?"
-              description="O título, a cor primária e o logotipo voltam ao original. O logotipo enviado por upload é apagado."
+              description="O título, a cor primária, o logotipo e o ícone do site voltam ao original. O logotipo e o ícone enviados por upload são apagados."
               confirmLabel="Restaurar"
               variant="link"
               size="xl"

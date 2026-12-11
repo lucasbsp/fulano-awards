@@ -55,6 +55,27 @@ describe("imagens nossas", () => {
     expect(localUploadPath("/uploads/../../.env.local")).toBeNull();
     expect(localUploadPath("/uploads/logos/../a.png")).toBeNull();
     expect(localUploadPath("/uploads/outra/a.png")).toBeNull();
+    expect(localUploadPath("/uploads/favicons/0f8b2c1a-1111-2222-3333-444455556666.png")).toBe(
+      "favicons/0f8b2c1a-1111-2222-3333-444455556666.png",
+    );
+  });
+
+  it("aceita .ico só em uploads da pasta favicons", () => {
+    const id = "0f8b2c1a-1111-2222-3333-444455556666";
+    expect(isStoredImageUrl(`/uploads/favicons/${id}.ico`)).toBe(true);
+    expect(localUploadPath(`/uploads/favicons/${id}.ico`)).toBe(`favicons/${id}.ico`);
+    expect(safeImageSrc(`/uploads/favicons/${id}.ico`)).toBe(`/uploads/favicons/${id}.ico`);
+    for (const folder of ["covers", "banners", "categories", "logos", "about"]) {
+      expect(isStoredImageUrl(`/uploads/${folder}/${id}.ico`)).toBe(false);
+    }
+    expect(isStoredImageUrl(`/uploads/${id}.ico`)).toBe(false);
+  });
+
+  it("aceita link https para .ico", () => {
+    expect(parseImageLink("https://exemplo.com/favicon.ico")).toEqual({
+      ok: true,
+      url: "https://exemplo.com/favicon.ico",
+    });
   });
 
   it("só usa como src https ou upload local", () => {

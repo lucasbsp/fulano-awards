@@ -82,6 +82,7 @@ export const siteSettings = pgTable(
     siteName: text("site_name"),
     primaryColor: text("primary_color"),
     logoUrl: text("logo_url"),
+    faviconUrl: text("favicon_url"),
     updatedAt: updatedAt(),
   },
   (t) => [check("site_settings_single_row", sql`${t.id} = 1`)],

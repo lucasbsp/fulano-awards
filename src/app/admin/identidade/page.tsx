@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Identidade visual" };
 export default function IdentityPage() {
   return (
     <>
-      <PageHeader title="Identidade visual" description="Título, cor e logotipo do site" />
+      <PageHeader title="Identidade visual" description="Título, cor, logotipo e ícone do site" />
       <Suspense fallback={<Skeleton className="h-60 w-full" />}>
         <Identity />
       </Suspense>

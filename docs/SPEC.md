@@ -41,7 +41,7 @@ Scripts: `db:generate`, `db:migrate`, `db:studio`, `db:seed` (`tsx scripts/seed.
 - `editions(id identity, name, year int, votingStatus default draft, isActive default false, createdAt)`; índice único parcial `editions_one_active_idx` em `is_active` `WHERE is_active = true`.
 - `categories(id identity, editionId FK cascade, slug, name, description?, sortOrder default 0, createdAt)`; único (editionId, slug).
 - `games(id identity, name, description?, steamUrl?, steamAppId int unique?, imageUrl not null, createdAt, updatedAt)`.
-- `siteSettings(id int PK default 1 check id = 1, siteName?, primaryColor?, logoUrl?, updatedAt)`: uma linha; salvar com um único `insert ... onConflictDoUpdate`.
+- `siteSettings(id int PK default 1 check id = 1, siteName?, primaryColor?, logoUrl?, faviconUrl?, updatedAt)`: uma linha; salvar com um único `insert ... onConflictDoUpdate`.
 - `privacySettings(id int PK default 1 check id = 1, contactEmail?, body?, updatedAt)` (migration 0004): uma linha; `body` nulo = texto padrão.
 - Visual opcional: `editions.accentColor?`, `editions.bannerColor?` (migration 0005; fundo do banner, só sem imagem), `editions.bannerUrl?`, `categories.color?`, `categories.imageUrl?`, `categories.bannerUrl?` (migration 0002), `categories.bannerRepeat boolean not null default false` (migration 0003).
 - `categoryGames(categoryId FK cascade, gameId FK cascade, sortOrder; PK (categoryId, gameId))`.
@@ -110,7 +110,7 @@ Tipos: `ActionResult<T> = {ok:true,data:T} | {ok:false,error:"unauthenticated"|"
 - Opção "Repetir a imagem quando a categoria for expandida" (`bannerRepeat`, só com banner; sem banner grava false): blocos de 360 px com o mesmo enquadramento, do topo ao fim da seção, sem degradê. É um SVG com `<pattern>` e um único `<image href>` (um download, DOM constante, sem URL do usuário em CSS); o id do pattern vem de `useId`.
 - Como o limite de 4 MB é do envio inteiro, o formulário em diálogo recusa arquivos que somados passem disso.
 - Logotipo substitui o título no cabeçalho (40 px de altura); o nome fica no título da aba e no `alt`. Título: até 60 caracteres.
-- Imagens: campos `<nome>Mode` (none|link|upload), `<nome>Url`, `<nome>File`. Link só https, até 500 caracteres, sem usuário/senha, e não pode apontar para o Vercel Blob; renderizado só em elemento de imagem. Upload confere os bytes (JPEG, PNG, WebP, AVIF; SVG não), até 4 MB.
+- Imagens: campos `<nome>Mode` (none|link|upload), `<nome>Url`, `<nome>File`. Link só https, até 500 caracteres, sem usuário/senha, e não pode apontar para o Vercel Blob; renderizado só em elemento de imagem. Upload confere os bytes (JPEG, PNG, WebP, AVIF; SVG não; ICO só no ícone do site, pasta `favicons`), até 4 MB.
 - Arquivos: trocar ou excluir apaga o antigo (só os nossos); upload novo é apagado se o banco falhar; `deleteEdition` apaga o banner da edição e as imagens e banners das categorias.
 
 ## Política de privacidade
@@ -129,7 +129,7 @@ export type VotingStatus = "draft" | "open" | "closed";
 export type NomineeDTO = { id: number; name: string; imageUrl: string; steamUrl: string | null; description: string | null };
 export type CategoryDTO = { id: number; slug: string; name: string; description: string | null; color: string | null; imageUrl: string | null; bannerUrl: string | null; bannerRepeat: boolean; nominees: NomineeDTO[] };
 export type EditionDTO = { id: number; name: string; year: number; votingStatus: VotingStatus; accentColor: string | null; bannerColor: string | null; bannerUrl: string | null };
-export type SiteSettingsDTO = { siteName: string; primaryColor: string | null; logoUrl: string | null };
+export type SiteSettingsDTO = { siteName: string; primaryColor: string | null; logoUrl: string | null; faviconUrl: string | null };
 export type CatalogDTO = { edition: EditionDTO; categories: CategoryDTO[] } | null;
 export type ViewerDTO = { signedIn: false } | { signedIn: true; name: string | null; image: string | null; isAdmin: boolean; votes: Record<number, number> };
 export type ResultRowDTO = { gameId: number; name: string; imageUrl: string; votes: number; percent: number; isWinner: boolean };

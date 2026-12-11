@@ -48,6 +48,8 @@ export type SiteSettingsDTO = {
   siteName: string;
   primaryColor: string | null;
   logoUrl: string | null;
+  /** Ícone do site enviado; `null` = favicon padrão. */
+  faviconUrl: string | null;
 };
 
 export type AboutLinkDTO = { label: string; url: string };

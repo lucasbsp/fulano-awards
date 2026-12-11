@@ -75,11 +75,13 @@ Na tabela **Edições**:
 
 | Onde | O que muda |
 |---|---|
-| **Identidade visual** | nome do site, cor principal e logotipo |
+| **Identidade visual** | nome do site, cor principal, logotipo e ícone do site (favicon) |
 | **Visão geral** → **Editar** (na edição) | cor do título (o nome da edição no topo do site), imagem do topo e cor do banner (usada quando não há imagem) de qualquer edição, inclusive a ativa |
 | **Categorias** → **Editar** → **Aparência** | cor, miniatura e fundo de cada categoria |
 
 Uma prévia mostra o resultado antes de salvar. **Restaurar padrão** volta ao visual original.
+
+O **Ícone do site (favicon)** é a imagem pequena que aparece na aba do navegador. Use uma imagem quadrada, de preferência PNG (arquivos .ico também são aceitos), com pelo menos 64×64 px: ela é usada do jeito que você enviar, sem recorte. Se você não enviar nada, o site continua com o ícone original. Depois de trocar, o navegador pode demorar a mostrar o novo ícone, porque ele guarda o antigo; atualizar a página algumas vezes ou fechar e abrir a aba costuma resolver. **Restaurar padrão** também volta o ícone ao original.
 
 Imagens podem ser um link que comece com `https://` ou um arquivo JPEG, PNG, WebP ou AVIF de até 4 MB.
 

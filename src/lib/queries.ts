@@ -126,6 +126,7 @@ export async function getStoredSiteSettings() {
       siteName: siteSettings.siteName,
       primaryColor: siteSettings.primaryColor,
       logoUrl: siteSettings.logoUrl,
+      faviconUrl: siteSettings.faviconUrl,
     })
     .from(siteSettings)
     .where(eq(siteSettings.id, 1));
@@ -133,6 +134,7 @@ export async function getStoredSiteSettings() {
     siteName: row?.siteName?.trim() || null,
     primaryColor: normalizeHex(row?.primaryColor),
     logoUrl: safeImageSrc(row?.logoUrl ?? null),
+    faviconUrl: safeImageSrc(row?.faviconUrl ?? null),
   };
 }
 
@@ -148,7 +150,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettingsDTO> => {
     return { ...stored, siteName: stored.siteName ?? DEFAULT_SITE_NAME };
   } catch (error) {
     console.error(error);
-    return { siteName: DEFAULT_SITE_NAME, primaryColor: null, logoUrl: null };
+    return { siteName: DEFAULT_SITE_NAME, primaryColor: null, logoUrl: null, faviconUrl: null };
   }
 });
 

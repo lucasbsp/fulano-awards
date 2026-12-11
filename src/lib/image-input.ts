@@ -1,7 +1,7 @@
 // Imagem escolhida no admin: nenhuma, link ou arquivo. Puro: usado no servidor
 // (validação) e no navegador (prévia).
 
-export type ImageFolder = "covers" | "banners" | "categories" | "logos" | "about";
+export type ImageFolder = "covers" | "banners" | "categories" | "logos" | "favicons" | "about";
 
 export type ImageMode = "none" | "link" | "upload";
 
@@ -33,8 +33,9 @@ export function filesError(formData: FormData, maxBytes: number): string | null 
   return totalFileBytes(formData) > maxBytes ? TOTAL_FILES_MESSAGE : null;
 }
 
+// ICO só vale na pasta favicons (ícone do site).
 const LOCAL_UPLOAD =
-  /^\/uploads\/(?:(?:covers|banners|categories|logos|about)\/)?[A-Za-z0-9-]+\.(?:jpg|png|webp|avif)$/;
+  /^\/uploads\/(?:(?:covers|banners|categories|logos|favicons|about)\/)?[A-Za-z0-9-]+\.(?:jpg|png|webp|avif)$|^\/uploads\/favicons\/[A-Za-z0-9-]+\.ico$/;
 
 function isBlobHost(hostname: string): boolean {
   return hostname.endsWith(".blob.vercel-storage.com");
