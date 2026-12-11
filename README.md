@@ -14,6 +14,7 @@ Um site para a sua turma ou comunidade votar nos melhores jogos por categoria.
 | Quero… | Abra este guia |
 |---|---|
 | **Ter o meu próprio site**, mesmo sem saber programar | [Guia de publicação](docs/GUIA-PUBLICAR.md) |
+| **Atualizar o meu site** para uma versão nova do programa | [Atualizar meu fork/site](docs/GUIA-PUBLICAR.md#atualizar-meu-forksite) |
 | **Usar o painel**: cadastrar jogos, abrir a votação, ver o resultado | [Guia do painel](docs/GUIA-PAINEL.md) |
 | **Mexer no código** ou rodar no computador | [Guia de desenvolvimento](docs/DESENVOLVIMENTO.md) |
 
