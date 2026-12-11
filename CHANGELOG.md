@@ -8,6 +8,26 @@ As versões seguem o padrão `MAIOR.MENOR.CORREÇÃO`:
 
 Cada versão é uma tag no GitHub (`v1.0.0`). Para usar uma versão específica: `git clone --branch v1.0.0 https://github.com/lucasbsp/fulano-awards.git`
 
+## 1.1.0 — 11 de dezembro de 2026
+
+Duas funcionalidades novas, **desligadas por padrão**. Quem atualiza e não configura nada vê o site como antes, com uma diferença: um rodapé fino com o link da política de privacidade. Nenhuma ação é necessária: o banco se atualiza sozinho na publicação (veja "Atualizar meu fork/site" no [guia de publicação](docs/GUIA-PUBLICAR.md)). As duas mudanças só acrescentam tabelas e colunas, e os dados existentes continuam.
+
+**Área Sobre (para quem organiza)**
+- Apresentação de quem organiza a votação: nome, frase, foto (redonda ou quadrada), bio, botão principal, até 8 links com ícone por site e até 6 trabalhos em destaque com imagem.
+- Aparece na página inicial como cartão completo ou faixa fina, em uma página própria (`/sobre`), no rodapé e numa chamada ao final dos resultados.
+- No painel, a aba **Sobre** tem o interruptor "Habilitar a área Sobre" e uma pré-visualização das duas telas antes de salvar. Sem o interruptor ligado e sem nome, nada aparece e `/sobre` responde "não encontrada".
+- Rodapé fixo em todas as páginas, com o link da política de privacidade e o aviso de direitos.
+
+**Agendamento da votação**
+- Cada edição pode ter data e hora para **abrir** e para **encerrar** sozinha, no horário de Brasília. O voto é recusado depois do prazo, e resultados, planilha (CSV) e painel já mostram a edição como encerrada.
+- Contagem regressiva para os eleitores, com três opções por edição: não mostrar, dentro do banner ou dentro da caixa dourada. O relógio do servidor define o prazo, então um computador com a hora errada não muda o resultado.
+- Ao reabrir uma votação cujo prazo já passou, o painel pergunta se você quer definir um novo prazo ou reabrir sem prazo. Fechar à mão ou reativar a edição limpa o agendamento.
+
+**Outras melhorias**
+- Imagens com mais de 4 MB agora são recusadas com aviso ao salvar, em vez de o formulário dizer que salvou e manter a imagem antiga.
+- Ao salvar um formulário do Sobre com erro, o painel mostra um aviso e leva até o primeiro campo com problema.
+- Guia de publicação com a nova seção "Atualizar meu fork/site".
+
 ## 1.0.0 — 2 de dezembro de 2026
 
 Primeira versão estável.
