@@ -187,13 +187,43 @@ Se a variável tiver sido criada como **Secret** e não deixar editar o tipo, re
 
 Todo administrador pode tudo, inclusive apagar edições e votos.
 
-## Receber atualizações do programa
+## Atualizar meu fork/site
 
-1. No GitHub, abra a sua cópia (`seu-usuario/fulano-awards`).
-2. Se aparecer **Sync fork**, clique e escolha **Update branch**.
-3. Antes de atualizar, leia o [CHANGELOG](../CHANGELOG.md): se a versão nova for de número maior (por exemplo, de 1.x para 2.0), ele avisa o que exige atenção.
+Quando sai uma versão nova do programa, a sua cópia não muda sozinha. Você pede a atualização no GitHub, e o resto é automático, inclusive o banco de dados. **Você não precisa mexer no Neon.**
 
-A Vercel publica a versão nova sozinha e atualiza o banco quando precisar. Seus dados continuam. Se você alterou o programa na sua cópia, não use opções que descartam alterações.
+### Passo a passo
+
+1. Leia o [CHANGELOG](../CHANGELOG.md). Ele lista o que mudou em cada versão e avisa se algo exige atenção (por exemplo, numa troca de 1.x para 2.0).
+2. No GitHub, abra a sua cópia (`seu-usuario/fulano-awards`).
+3. Se aparecer **Sync fork**, clique e escolha **Update branch**. Se aparecer um aviso de conflito, veja "Se der conflito" mais abaixo.
+4. Na Vercel, abra o projeto e entre em **Deployments**. Um deploy novo começa sozinho em poucos segundos e leva alguns minutos.
+5. Quando o deploy ficar com **Ready**, abra o site e confira a página inicial e o painel.
+
+### O que acontece com o banco de dados
+
+A cada deploy de produção, a Vercel confere se o banco tem todas as tabelas e colunas que a versão nova precisa e cria só as que faltam. Isso acontece dentro do próprio deploy, antes de o site novo entrar no ar.
+
+- **Seus dados continuam.** Votos, edições, categorias, jogos, imagens e configurações não são apagados nem alterados.
+- **Funcionalidades novas começam desligadas.** Elas só aparecem depois que você as configura no painel. Enquanto isso, o site fica como estava, com exceção do que o CHANGELOG indicar.
+- **Se a atualização do banco falhar,** o deploy falha, o site antigo continua no ar e o banco fica como estava. Nada fica pela metade.
+
+Para ter certeza de que o banco foi atualizado, abra o deploy na Vercel, clique em **Build Logs** e procure a linha **Banco: tabelas atualizadas.**
+
+### Se o deploy falhar
+
+1. Abra o deploy que falhou e leia as últimas linhas do registro.
+2. Se a mensagem começar com **Banco:**, o problema está na `DATABASE_URL`. Veja a tabela "Deu errado?" abaixo, corrija e faça o **Redeploy**.
+3. Enquanto isso, o seu site continua funcionando na versão anterior.
+
+### Se der conflito
+
+Se você alterou o código na sua cópia, o GitHub pode avisar que não consegue atualizar sozinho. Nesse caso, **não use as opções que descartam as suas alterações** (por exemplo, **Discard commits**). Peça ajuda a quem entende de código, ou deixe a atualização para depois.
+
+### Bom saber
+
+- **Só o deploy de produção atualiza o banco.** Se você usa uma branch de teste na Vercel, ela usa o mesmo banco, mas não o atualiza. Uma versão nova pode dar erro nessa prévia até a atualização chegar à branch principal (`main`).
+- **Pular versões não é problema.** Quem estava na 1.0.0 e atualiza direto para uma versão mais nova recebe todas as mudanças do banco, na ordem certa.
+- **O banco não volta atrás.** Se você voltar o site para uma versão anterior pela Vercel (**Instant Rollback**), as tabelas e colunas novas continuam no banco. Isso normalmente não atrapalha, porque as atualizações só acrescentam coisas, mas o CHANGELOG avisa quando for diferente.
 
 ## Deu errado?
 
