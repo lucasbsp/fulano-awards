@@ -214,7 +214,7 @@ function LiveCountdown({
           "mx-auto max-w-prose text-balance",
           inBanner
             ? "mt-4 w-fit max-w-full border-2 border-[#5a3d00] bg-[#fff1c7] px-3 py-1 text-xs font-bold text-[#3a2800] shadow-[2px_2px_0_#5a3d00] sm:text-sm"
-            : "text-xs font-normal text-primary/80 normal-case sm:text-sm",
+            : "mt-3 text-xs font-normal text-primary/80 normal-case sm:text-sm",
         )}
       >
         {kind === "closing" ? "Encerra" : "Abre"} em {when}
