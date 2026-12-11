@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/colors";
 import { MAX_COVER_BYTES } from "@/lib/cover";
-import { TOTAL_FILES_MESSAGE, totalFileBytes } from "@/lib/image-input";
+import { filesError } from "@/lib/image-input";
 import { DEFAULT_SITE_NAME, MAX_SITE_NAME_LENGTH } from "@/lib/site";
 import type { EditionDTO, FormState } from "@/lib/types";
 
@@ -93,8 +93,10 @@ function Fields({
           onSubmit={(event) => {
             event.preventDefault();
             const formData = new FormData(event.currentTarget);
-            if (totalFileBytes(formData) > MAX_COVER_BYTES) {
-              setSizeError(TOTAL_FILES_MESSAGE);
+            const tooBig = filesError(formData, MAX_COVER_BYTES);
+            if (tooBig) {
+              setSizeError(tooBig);
+              toast.error(tooBig);
               return;
             }
             setSizeError(undefined);

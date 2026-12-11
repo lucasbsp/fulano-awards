@@ -15,6 +15,7 @@ const links = [
   { href: "/admin", label: "Visão geral" },
   { href: "/admin/categorias", label: "Categorias" },
   { href: "/admin/jogos", label: "Jogos" },
+  { href: "/admin/sobre", label: "Sobre" },
   { href: "/admin/privacidade", label: "Privacidade" },
   { href: "/admin/identidade", label: "Identidade visual" },
 ] as const;

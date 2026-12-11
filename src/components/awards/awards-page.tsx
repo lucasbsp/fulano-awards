@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { castVote, removeVote } from "@/actions/vote";
+import { AboutIntro } from "@/components/about/about-intro";
 import { AwardsHero, AwardsNotice, Hero } from "@/components/awards/awards-hero";
 import { CategoryCarousel } from "@/components/awards/category-carousel";
 import { CategorySection } from "@/components/awards/category-section";
@@ -12,7 +13,7 @@ import { NomineeSearch } from "@/components/awards/nominee-search";
 import { useSkipped } from "@/components/awards/use-skipped";
 import { filterCategories, normalizeText } from "@/lib/search";
 import { activeSkipped } from "@/lib/skipped";
-import type { CatalogDTO, CategoryDTO, ViewerDTO } from "@/lib/types";
+import type { AboutSettingsDTO, CatalogDTO, CategoryDTO, ViewerDTO } from "@/lib/types";
 
 type Votes = Record<number, number>;
 /** `gameId` nulo retira o voto. */
@@ -65,9 +66,14 @@ function Message({ children }: { children: React.ReactNode }) {
   return <p className="px-4 py-24 text-center text-xl text-primary">{children}</p>;
 }
 
-type Props = { catalog: CatalogDTO; viewer: ViewerDTO; siteName: string };
+type Props = {
+  catalog: CatalogDTO;
+  viewer: ViewerDTO;
+  siteName: string;
+  about: AboutSettingsDTO | null;
+};
 
-export function AwardsPage({ catalog, viewer, siteName }: Props) {
+export function AwardsPage({ catalog, viewer, siteName, about }: Props) {
   const router = useRouter();
   const categories = catalog?.categories ?? [];
 
@@ -142,6 +148,7 @@ export function AwardsPage({ catalog, viewer, siteName }: Props) {
     return (
       <>
         <Hero neutral title={siteName} label="Em breve" />
+        <AboutIntro about={about} />
         <ComingSoon notice="A próxima edição está sendo preparada. Volte em breve para votar." />
       </>
     );
@@ -152,6 +159,7 @@ export function AwardsPage({ catalog, viewer, siteName }: Props) {
     return (
       <>
         <AwardsHero edition={edition} />
+        <AboutIntro about={about} />
         <ComingSoon notice="A votação ainda não começou." />
       </>
     );
@@ -242,6 +250,7 @@ export function AwardsPage({ catalog, viewer, siteName }: Props) {
   return (
     <>
       <AwardsHero edition={edition} />
+      <AboutIntro about={about} />
       <AwardsNotice
         status={edition.votingStatus}
         signedIn={viewer.signedIn}

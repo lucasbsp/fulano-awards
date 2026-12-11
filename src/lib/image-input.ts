@@ -1,7 +1,7 @@
 // Imagem escolhida no admin: nenhuma, link ou arquivo. Puro: usado no servidor
 // (validação) e no navegador (prévia).
 
-export type ImageFolder = "covers" | "banners" | "categories" | "logos";
+export type ImageFolder = "covers" | "banners" | "categories" | "logos" | "about";
 
 export type ImageMode = "none" | "link" | "upload";
 
@@ -20,8 +20,21 @@ export function totalFileBytes(formData: FormData): number {
   return total;
 }
 
+/**
+ * Mensagem de erro se algum arquivo do formulário passa do limite, ou se a soma passa;
+ * `null` se está tudo certo. Usada para barrar o envio no navegador.
+ */
+export function filesError(formData: FormData, maxBytes: number): string | null {
+  for (const value of formData.values()) {
+    if (value instanceof File && value.size > maxBytes) {
+      return "A imagem deve ter no máximo 4 MB.";
+    }
+  }
+  return totalFileBytes(formData) > maxBytes ? TOTAL_FILES_MESSAGE : null;
+}
+
 const LOCAL_UPLOAD =
-  /^\/uploads\/(?:(?:covers|banners|categories|logos)\/)?[A-Za-z0-9-]+\.(?:jpg|png|webp|avif)$/;
+  /^\/uploads\/(?:(?:covers|banners|categories|logos|about)\/)?[A-Za-z0-9-]+\.(?:jpg|png|webp|avif)$/;
 
 function isBlobHost(hostname: string): boolean {
   return hostname.endsWith(".blob.vercel-storage.com");

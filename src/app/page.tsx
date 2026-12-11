@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { AwardsPage } from "@/components/awards/awards-page";
 import { AwardsSkeleton } from "@/components/awards/awards-skeleton";
 import { getViewer } from "@/lib/dal";
-import { getActiveCatalog, getMyVotes, getSiteSettings } from "@/lib/queries";
+import { getActiveCatalog, getMyVotes, getPublicAbout, getSiteSettings } from "@/lib/queries";
 import type { ViewerDTO } from "@/lib/types";
 
 export default function Home() {
@@ -16,10 +16,11 @@ export default function Home() {
 }
 
 async function HomeContent() {
-  const [catalog, user, { siteName }] = await Promise.all([
+  const [catalog, user, { siteName }, about] = await Promise.all([
     getActiveCatalog(),
     getViewer(),
     getSiteSettings(),
+    getPublicAbout(),
   ]);
 
   // Só o necessário vai para o cliente (sem id nem e-mail).
@@ -33,5 +34,5 @@ async function HomeContent() {
       }
     : { signedIn: false };
 
-  return <AwardsPage catalog={catalog} viewer={viewer} siteName={siteName} />;
+  return <AwardsPage catalog={catalog} viewer={viewer} siteName={siteName} about={about} />;
 }

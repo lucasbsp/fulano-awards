@@ -5,6 +5,19 @@ import {
   MAX_PRIVACY_TEXT_LENGTH,
   normalizePrivacyText,
 } from "@/lib/privacy";
+import {
+  ABOUT_PLACEMENTS,
+  MAX_ABOUT_BIO_LENGTH,
+  MAX_ABOUT_BUTTON_LABEL_LENGTH,
+  MAX_ABOUT_LINKS,
+  MAX_ABOUT_NAME_LENGTH,
+  MAX_ABOUT_TAGLINE_LENGTH,
+  MAX_ABOUT_URL_LENGTH,
+  MAX_ABOUT_WORKS,
+  MAX_ABOUT_WORK_DESCRIPTION_LENGTH,
+  MAX_ABOUT_WORK_TITLE_LENGTH,
+  safeHttpsUrl,
+} from "@/lib/about";
 import { MAX_SITE_NAME_LENGTH } from "@/lib/site";
 
 z.config(z.locales.pt());
@@ -83,6 +96,94 @@ export const privacySchema = z.object({
     )
     .transform((value) => (value === "" || value === DEFAULT_PRIVACY_TEXT ? null : value)),
 });
+
+/** Texto de uma linha: espaços repetidos e nas pontas somem. */
+const collapse = (value: string) => value.replace(/\s+/g, " ").trim();
+
+function oneLine(max: number, required?: string) {
+  const base = z.string().transform(collapse);
+  const limited = base.pipe(z.string().max(max, { error: `Use no máximo ${max} caracteres.` }));
+  return required ? limited.pipe(z.string().min(1, { error: required })) : limited;
+}
+
+/** Endereço https opcional (vazio = ""); a exigência de preenchimento fica nas regras do objeto. */
+const aboutUrl = (required?: string) =>
+  z
+    .string()
+    .transform((value) => value.trim())
+    .pipe(
+      z
+        .string()
+        .max(MAX_ABOUT_URL_LENGTH, { error: `O endereço deve ter no máximo ${MAX_ABOUT_URL_LENGTH} caracteres.` })
+        .refine((value) => value === "" || safeHttpsUrl(value) !== null, {
+          error: "Use um endereço completo começando com https:// e sem espaços.",
+        })
+        .transform((value) => (value === "" ? "" : (safeHttpsUrl(value) as string))),
+    )
+    .refine((value) => !required || value !== "", { error: required });
+
+/** Área "Sobre". As imagens (avatar e capas) são tratadas à parte, pelo upload. */
+export const aboutSchema = z
+  .object({
+    enabled: z.boolean(),
+    placement: z.enum(ABOUT_PLACEMENTS, { error: "Escolha onde mostrar na página inicial." }),
+    displayName: oneLine(MAX_ABOUT_NAME_LENGTH),
+    tagline: oneLine(MAX_ABOUT_TAGLINE_LENGTH),
+    avatarShape: z.enum(["round", "square"], { error: "Escolha o formato da foto." }),
+    bio: z
+      .string()
+      .transform(normalizePrivacyText)
+      .pipe(
+        z.string().max(MAX_ABOUT_BIO_LENGTH, {
+          error: `Use no máximo ${MAX_ABOUT_BIO_LENGTH.toLocaleString("pt-BR")} caracteres.`,
+        }),
+      )
+      .transform((value) => value || null),
+    primaryButtonLabel: oneLine(MAX_ABOUT_BUTTON_LABEL_LENGTH),
+    primaryButtonUrl: aboutUrl(),
+    links: z
+      .array(
+        z.object({
+          label: oneLine(MAX_ABOUT_BUTTON_LABEL_LENGTH, "Informe o texto do link."),
+          url: aboutUrl("Informe o endereço do link."),
+        }),
+      )
+      .max(MAX_ABOUT_LINKS, { error: `Use no máximo ${MAX_ABOUT_LINKS} links.` }),
+    works: z
+      .array(
+        z.object({
+          title: oneLine(MAX_ABOUT_WORK_TITLE_LENGTH, "Informe o título."),
+          description: oneLine(MAX_ABOUT_WORK_DESCRIPTION_LENGTH),
+          url: aboutUrl("Informe o endereço."),
+          buttonLabel: oneLine(MAX_ABOUT_BUTTON_LABEL_LENGTH).transform((value) => value || null),
+        }),
+      )
+      .max(MAX_ABOUT_WORKS, { error: `Use no máximo ${MAX_ABOUT_WORKS} trabalhos em destaque.` }),
+  })
+  .superRefine((value, ctx) => {
+    if (value.enabled && !value.displayName) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["displayName"],
+        message: "Informe o nome para habilitar a área Sobre.",
+      });
+    }
+    // Botão principal: os dois campos ou nenhum.
+    if (value.primaryButtonLabel && !value.primaryButtonUrl) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["primaryButtonUrl"],
+        message: "Informe o endereço do botão.",
+      });
+    }
+    if (value.primaryButtonUrl && !value.primaryButtonLabel) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["primaryButtonLabel"],
+        message: "Informe o texto do botão.",
+      });
+    }
+  });
 
 /** Nova ordem das categorias: todos os ids, sem repetir. */
 export const categoryOrderSchema = z

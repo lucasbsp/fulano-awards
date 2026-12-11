@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  TOTAL_FILES_MESSAGE,
+  filesError,
   isStoredImageUrl,
   localUploadPath,
   parseImageLink,
@@ -73,6 +75,24 @@ describe("totalFileBytes", () => {
     });
     expect(totalFileBytes(data)).toBe(8);
     expect(totalFileBytes(new FormData())).toBe(0);
+  });
+});
+
+describe("filesError", () => {
+  it("aceita arquivos dentro do limite", () => {
+    const data = form({ a: new File(["abc"], "a.png"), b: new File(["de"], "b.png") });
+    expect(filesError(data, 10)).toBeNull();
+    expect(filesError(new FormData(), 10)).toBeNull();
+  });
+
+  it("recusa um arquivo maior que o limite", () => {
+    const data = form({ nome: "x", a: new File(["abcdefghijk"], "a.png") });
+    expect(filesError(data, 10)).toBe("A imagem deve ter no máximo 4 MB.");
+  });
+
+  it("recusa quando só a soma passa do limite", () => {
+    const data = form({ a: new File(["abcdef"], "a.png"), b: new File(["ghijkl"], "b.png") });
+    expect(filesError(data, 10)).toBe(TOTAL_FILES_MESSAGE);
   });
 });
 

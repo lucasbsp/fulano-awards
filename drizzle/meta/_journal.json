@@ -43,6 +43,13 @@
       "when": 1796211699829,
       "tag": "0005_cor_banner_edicao",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796938361092,
+      "tag": "0006_area_sobre",
+      "breakpoints": true
     }
   ]
 }

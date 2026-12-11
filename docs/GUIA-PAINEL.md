@@ -64,6 +64,41 @@ Imagens podem ser um link que comece com `https://` ou um arquivo JPEG, PNG, Web
 
 Se uma tela tem duas imagens e o salvamento falhar pelo tamanho, salve uma de cada vez. Imagens por link podem sair do ar se o site de origem as remover.
 
+## Sobre
+
+Na aba **Sobre** você divulga o seu trabalho no site: quem você é, onde te encontrar e o que você faz. O perfil é um só (uma pessoa, uma marca ou um canal), com um nome só.
+
+**Enquanto a área estiver desabilitada, nada muda no site.** Quem já tem o site e não mexe nessa aba continua com tudo como estava. A área só aparece quando está habilitada **e** tem um nome.
+
+| Campo | Para que serve |
+|---|---|
+| **Habilitar a área Sobre** | habilita e desabilita. Vem desabilitada |
+| **Onde mostrar na página inicial** | **Cartão completo** (abaixo do banner) ou **Faixa fina** |
+| **Nome** | até 60 caracteres. Obrigatório para habilitar a área |
+| **Frase curta** | até 120 caracteres, opcional |
+| **Foto ou logotipo** | link ou arquivo (como nas imagens de Identidade visual), com formato **redonda** ou **quadrada** |
+| **Bio** | texto sobre você, com o mesmo formato da política de privacidade: `## ` para subtítulo, `- ` para lista e uma linha em branco entre os blocos. Até 3.000 caracteres |
+| **Botão principal** | um botão de destaque, como "Assistir no YouTube". Preencha o texto e o endereço, ou deixe os dois vazios |
+| **Onde encontrar** | até 8 links (redes, site, loja). Use as setas para mudar a ordem |
+| **Trabalhos em destaque** | até 6 itens, cada um com capa, título, descrição, endereço e texto do botão (vazio: "Ver"). Use as setas para mudar a ordem |
+
+Todos os endereços precisam começar com `https://`.
+
+Perto do botão **Salvar** fica a **Pré-visualização**, que mostra o que você preencheu **antes de salvar**. Use os botões **Página inicial** (o cartão ou a faixa) e **Página Sobre** para alternar. Fotos e capas escolhidas também aparecem, mesmo ainda não enviadas. A prévia é só uma ilustração: não tem cliques e rola dentro do quadro. Ela aparece mesmo com a área desabilitada, mas o site só mostra o Sobre depois de você habilitar e salvar. Depois de salvar, confira em **Ver a página Sobre**.
+
+### Onde o Sobre aparece no site
+
+Com a área habilitada e com nome:
+
+- **Página inicial:** logo abaixo do banner, o cartão (foto, nome, frase, até 3 links e o botão "Conhecer o trabalho") ou a faixa fina, conforme a sua escolha.
+- **Página `/sobre`:** foto, nome, frase, botão principal, a bio, "Onde encontrar" e "Trabalhos em destaque". Partes sem conteúdo não aparecem. Sem foto, o site mostra um círculo com as iniciais do nome.
+- **Rodapé:** uma linha com a sua foto pequena, "Organizado por" e o nome, e o link "Sobre" para a página.
+- **Resultados:** no fim da página, o convite "Gostou? Conheça o trabalho de ...".
+
+Com a área desabilitada (ou sem nome), nada disso aparece e `/sobre` mostra "página não encontrada".
+
+**Rodapé em todos os sites:** independentemente do Sobre, todas as páginas públicas têm no rodapé o link **Política de privacidade** e o aviso "© ano e nome do site". O painel (`/admin`) não tem esse rodapé.
+
 ## Política de privacidade
 
 Na aba **Privacidade**:

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useState } from "react";
+import { toast } from "sonner";
 import { saveGame } from "@/actions/admin/games";
 import { Field, FieldError } from "@/components/admin/field";
 import { deletedVotesWarning } from "@/components/admin/format";
@@ -22,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { COVER_MIME_TYPES, MAX_COVER_BYTES } from "@/lib/cover";
+import { filesError } from "@/lib/image-input";
 import type { GameDetail } from "@/lib/queries";
 import { parseSteamAppId, steamHeaderUrl } from "@/lib/steam";
 import { cn } from "@/lib/utils";
@@ -76,7 +78,7 @@ function GameFields({ categories, game }: Props) {
     if (filePreview) URL.revokeObjectURL(filePreview);
     const file = input.files?.[0];
     if (file && file.size > MAX_COVER_BYTES) {
-      input.value = "";
+      // O arquivo continua no campo: o envio é barrado e o erro permanece visível.
       setFilePreview(null);
       setFileError("A imagem deve ter no máximo 4 MB.");
       return;
@@ -97,6 +99,12 @@ function GameFields({ categories, game }: Props) {
         onSubmit={(event) => {
           event.preventDefault();
           const formData = new FormData(event.currentTarget);
+          const tooBig = filesError(formData, MAX_COVER_BYTES);
+          if (tooBig) {
+            setFileError(tooBig);
+            toast.error(tooBig);
+            return;
+          }
           if (lostVotes > 0) setToConfirm(formData);
           else send(formData);
         }}

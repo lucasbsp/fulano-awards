@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { CtaLink } from "@/components/about/about-parts";
 import { CategoryResults } from "@/components/results/category-results";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getViewer } from "@/lib/dal";
-import { getActiveEdition, getResults } from "@/lib/queries";
+import { getActiveEdition, getPublicAbout, getResults } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Resultados" };
 
@@ -40,6 +41,8 @@ async function ResultsContent() {
   const results = await getResults();
   if (!results) return <p>Nenhuma edição ativa.</p>;
 
+  const about = await getPublicAbout();
+
   return (
     <>
       <p className="text-muted-foreground">
@@ -64,6 +67,16 @@ async function ResultsContent() {
       {results.categories.map((category) => (
         <CategoryResults key={category.categoryId} category={category} />
       ))}
+      {about && (
+        <section className="flex flex-col gap-4 rounded-lg border-4 border-primary px-4.5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-6">
+          <p className="text-lg font-bold text-primary uppercase max-sm:text-center sm:text-xl">
+            Gostou? Conheça o trabalho de {about.displayName}.
+          </p>
+          <CtaLink href="/sobre" className="max-sm:w-full">
+            Conhecer o trabalho
+          </CtaLink>
+        </section>
+      )}
     </>
   );
 }

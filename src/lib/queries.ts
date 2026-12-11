@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/db";
 import {
+  aboutSettings,
   categories,
   categoryGames,
   editions,
@@ -12,11 +13,21 @@ import {
   siteSettings,
   votes,
 } from "@/db/schema";
+import {
+  DEFAULT_WORK_BUTTON_LABEL,
+  isAboutActive,
+  MAX_ABOUT_LINKS,
+  MAX_ABOUT_WORKS,
+  safeHttpsUrl,
+} from "@/lib/about";
 import { normalizeHex } from "@/lib/colors";
 import { isUndefinedTable } from "@/lib/db-errors";
 import { safeImageSrc } from "@/lib/image-input";
 import { DEFAULT_SITE_NAME } from "@/lib/site";
 import type {
+  AboutLinkDTO,
+  AboutSettingsDTO,
+  AboutWorkDTO,
   CatalogDTO,
   CategoryResultDTO,
   EditionDTO,
@@ -175,6 +186,106 @@ export async function getPrivacySettings(): Promise<PrivacySettings> {
     console.error(error);
     return DEFAULT_PRIVACY;
   }
+}
+
+const DEFAULT_ABOUT: AboutSettingsDTO = {
+  enabled: false,
+  placement: "card",
+  displayName: "",
+  tagline: "",
+  avatarUrl: null,
+  avatarShape: "round",
+  bio: null,
+  primaryButton: null,
+  links: [],
+  works: [],
+};
+
+const asText = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+/** Lê o jsonb com cuidado: o que não for válido é descartado, nunca quebra a página. */
+function toAboutLinks(value: unknown): AboutLinkDTO[] {
+  if (!Array.isArray(value)) return [];
+  const links: AboutLinkDTO[] = [];
+  for (const item of value.slice(0, MAX_ABOUT_LINKS)) {
+    const label = asText(item?.label);
+    const url = safeHttpsUrl(item?.url);
+    if (label && url) links.push({ label, url });
+  }
+  return links;
+}
+
+function toAboutWorks(value: unknown): AboutWorkDTO[] {
+  if (!Array.isArray(value)) return [];
+  const works: AboutWorkDTO[] = [];
+  for (const item of value.slice(0, MAX_ABOUT_WORKS)) {
+    const title = asText(item?.title);
+    const url = safeHttpsUrl(item?.url);
+    if (!title || !url) continue;
+    works.push({
+      title,
+      description: asText(item?.description),
+      imageUrl: safeImageSrc(typeof item?.imageUrl === "string" ? item.imageUrl : null),
+      url,
+      buttonLabel: asText(item?.buttonLabel) || DEFAULT_WORK_BUTTON_LABEL,
+    });
+  }
+  return works;
+}
+
+async function readAboutSettings(): Promise<AboutSettingsDTO> {
+  const db = await getDb();
+  const [row] = await db.select().from(aboutSettings).where(eq(aboutSettings.id, 1));
+  if (!row) return DEFAULT_ABOUT;
+  const label = asText(row.primaryButtonLabel);
+  const url = safeHttpsUrl(row.primaryButtonUrl);
+  return {
+    enabled: row.enabled,
+    placement: row.placement === "strip" ? "strip" : "card",
+    displayName: asText(row.displayName),
+    tagline: asText(row.tagline),
+    avatarUrl: safeImageSrc(row.avatarUrl),
+    avatarShape: row.avatarShape === "square" ? "square" : "round",
+    bio: asText(row.bio) || null,
+    primaryButton: label && url ? { label, url } : null,
+    links: toAboutLinks(row.links),
+    works: toAboutWorks(row.works),
+  };
+}
+
+/**
+ * Área Sobre gravada, para o admin. `null` = a tabela ainda não existe; outras
+ * falhas aparecem como erro, para não salvar o padrão por cima.
+ */
+export async function getStoredAboutSettings(): Promise<AboutSettingsDTO | null> {
+  await connection();
+  try {
+    return await readAboutSettings();
+  } catch (error) {
+    if (isUndefinedTable(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * Área Sobre com padrões quando não há linha (desligada). Se a leitura falhar
+ * (ex.: migration pendente), vale o padrão: o site fica como estava.
+ */
+export const getAboutSettings = cache(async (): Promise<AboutSettingsDTO> => {
+  // Fora do catch: no prerender, connection() interrompe a renderização de propósito.
+  await connection();
+  try {
+    return await readAboutSettings();
+  } catch (error) {
+    if (!isUndefinedTable(error)) console.error(error);
+    return DEFAULT_ABOUT;
+  }
+});
+
+/** A área Sobre para as páginas públicas, ou `null` quando não está ativa. */
+export async function getPublicAbout(): Promise<AboutSettingsDTO | null> {
+  const about = await getAboutSettings();
+  return isAboutActive(about) ? about : null;
 }
 
 export async function getActiveEdition(): Promise<EditionInfo | null> {

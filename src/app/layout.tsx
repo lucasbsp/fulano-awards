@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Figtree } from "next/font/google";
 import { Suspense } from "react";
 import { HideOnAdmin } from "@/components/header/hide-on-admin";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SiteTheme } from "@/components/site-theme";
 import { Toaster } from "@/components/ui/sonner";
@@ -36,6 +37,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </HideOnAdmin>
         </Suspense>
         {children}
+        <Suspense fallback={null}>
+          <HideOnAdmin>
+            <SiteFooter />
+          </HideOnAdmin>
+        </Suspense>
         <Toaster theme="dark" />
       </body>
     </html>

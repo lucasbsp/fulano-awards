@@ -65,3 +65,8 @@ export function parsePrivacyText(text: string): PrivacyBlock[] {
   }
   return blocks;
 }
+
+// Mesmo formato simples em outros textos do site (ex.: bio da área Sobre).
+export type TextBlock = PrivacyBlock;
+export const parseSimpleText = parsePrivacyText;
+export const normalizeSimpleText = normalizePrivacyText;

@@ -43,6 +43,37 @@ export type SiteSettingsDTO = {
   logoUrl: string | null;
 };
 
+export type AboutLinkDTO = { label: string; url: string };
+
+export type AboutWorkDTO = {
+  title: string;
+  description: string;
+  imageUrl: string | null;
+  url: string;
+  /** Já resolvido: o configurado ou "Ver". */
+  buttonLabel: string;
+};
+
+/** Área "Sobre". Ver o contrato em src/lib/about.ts. */
+export type AboutSettingsDTO = {
+  enabled: boolean;
+  /** Na home: cartão completo abaixo do banner ou faixa fina. */
+  placement: "card" | "strip";
+  /** Vazio quando não configurado. */
+  displayName: string;
+  tagline: string;
+  avatarUrl: string | null;
+  avatarShape: "round" | "square";
+  /** Texto simples (parseSimpleText); nunca HTML. */
+  bio: string | null;
+  /** Presente só com rótulo e endereço https. */
+  primaryButton: AboutLinkDTO | null;
+  /** "Onde encontrar": até 8. */
+  links: AboutLinkDTO[];
+  /** "Trabalhos em destaque": até 6. */
+  works: AboutWorkDTO[];
+};
+
 export type CatalogDTO = {
   edition: EditionDTO;
   categories: CategoryDTO[];

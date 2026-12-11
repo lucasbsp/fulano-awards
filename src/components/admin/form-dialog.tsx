@@ -14,7 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { MAX_COVER_BYTES } from "@/lib/cover";
-import { TOTAL_FILES_MESSAGE, totalFileBytes } from "@/lib/image-input";
+import { filesError } from "@/lib/image-input";
 import type { FormState } from "@/lib/types";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -118,8 +118,10 @@ function DialogForm({
       onSubmit={(event) => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
-        if (totalFileBytes(formData) > MAX_COVER_BYTES) {
-          setSizeError(TOTAL_FILES_MESSAGE);
+        const tooBig = filesError(formData, MAX_COVER_BYTES);
+        if (tooBig) {
+          setSizeError(tooBig);
+          toast.error(tooBig);
           return;
         }
         setSizeError(undefined);

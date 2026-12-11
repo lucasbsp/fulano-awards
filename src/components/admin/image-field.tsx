@@ -69,7 +69,8 @@ export function ImageField({
   function chooseFile(input: HTMLInputElement) {
     const file = input.files?.[0];
     if (file && file.size > MAX_COVER_BYTES) {
-      input.value = "";
+      // O arquivo continua no campo de propósito: assim o formulário recusa o envio
+      // em vez de salvar sem a imagem e mostrar sucesso.
       setFilePreview(null);
       setFileError("A imagem deve ter no máximo 4 MB.");
       return;

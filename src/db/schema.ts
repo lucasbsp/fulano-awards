@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm";
+import type { StoredAboutLink, StoredAboutWork } from "../lib/about";
 import {
   boolean,
   check,
   foreignKey,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -95,6 +97,34 @@ export const privacySettings = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [check("privacy_settings_single_row", sql`${t.id} = 1`)],
+);
+
+/**
+ * Área "Sobre" (divulgação de quem hospeda o site): uma linha só (id = 1). Sem
+ * linha ou com `enabled = false`, o site fica como está.
+ */
+export const aboutSettings = pgTable(
+  "about_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    enabled: boolean("enabled").notNull().default(false),
+    placement: text("placement").$type<"card" | "strip">().notNull().default("card"),
+    displayName: text("display_name"),
+    tagline: text("tagline"),
+    avatarUrl: text("avatar_url"),
+    avatarShape: text("avatar_shape").$type<"round" | "square">().notNull().default("round"),
+    bio: text("bio"),
+    primaryButtonLabel: text("primary_button_label"),
+    primaryButtonUrl: text("primary_button_url"),
+    links: jsonb("links").$type<StoredAboutLink[]>().notNull().default(sql`'[]'::jsonb`),
+    works: jsonb("works").$type<StoredAboutWork[]>().notNull().default(sql`'[]'::jsonb`),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check("about_settings_single_row", sql`${t.id} = 1`),
+    check("about_settings_placement", sql`${t.placement} in ('card', 'strip')`),
+    check("about_settings_avatar_shape", sql`${t.avatarShape} in ('round', 'square')`),
+  ],
 );
 
 export const votingStatusEnum = pgEnum("voting_status", ["draft", "open", "closed"]);
