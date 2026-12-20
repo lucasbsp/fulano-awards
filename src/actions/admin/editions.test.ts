@@ -221,6 +221,17 @@ describe("agendamento", () => {
     expect(await row()).toMatchObject({ status: "draft", opensAt: null, closesAt: null });
   });
 
+  it("não encerra uma votação que ainda é rascunho", async () => {
+    await db.update(editions).set({ votingStatus: "draft", opensAt: null, closesAt: null });
+    expect(await setVotingStatus(id, "closed")).toMatchObject({ ok: false, error: "invalid" });
+    expect((await row()).status).toBe("draft");
+
+    // Rascunho com abertura agendada para o futuro também não tem o que encerrar.
+    await db.update(editions).set({ votingStatus: "draft", opensAt: at(2), closesAt: at(5) });
+    expect(await setVotingStatus(id, "closed")).toMatchObject({ ok: false, error: "invalid" });
+    expect((await row()).status).toBe("draft");
+  });
+
   it("reabrir sem prazo vencido mantém o comportamento atual", async () => {
     await db.update(editions).set({ votingStatus: "closed", closesAt: at(5) });
     expect(await setVotingStatus(id, "open")).toEqual({ ok: true, data: null });

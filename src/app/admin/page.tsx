@@ -217,8 +217,8 @@ function VotingCard({
           triggerVariant="outline"
           triggerClassName="max-sm:min-h-11 max-sm:w-full"
         />
-        {/* Encerrar publica os resultados: pede confirmação. */}
-        {status !== "closed" && (
+        {/* Encerrar publica os resultados: pede confirmação. Só vale para votação aberta. */}
+        {status === "open" && (
           <ConfirmAction
             key="closed"
             label="Encerrar votação"

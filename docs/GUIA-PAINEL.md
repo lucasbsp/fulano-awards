@@ -27,7 +27,7 @@ Um jogo só aparece no site se estiver **em pelo menos uma categoria** da ediç�
 | Botão em **Visão geral** | O que faz |
 |---|---|
 | **Abrir votação** / **Reabrir votação** | libera os votos |
-| **Encerrar votação** | bloqueia novos votos e **torna os resultados públicos** |
+| **Encerrar votação** | bloqueia novos votos e **torna os resultados públicos**. Só aparece com a votação aberta |
 | **Voltar a rascunho** | esconde a votação do público |
 | **Ver resultados parciais** | mostra o andamento só para administradores |
 | **Visualizar planilha** | mostra os números na tela |

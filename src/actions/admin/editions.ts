@@ -208,6 +208,15 @@ export async function setVotingStatus(
   const state = await readScheduleState(parsedId.data);
   if (!state) return notFoundResult;
 
+  // Uma votação que ainda não abriu não tem o que encerrar.
+  if (parsedStatus.data === "closed" && state.effective === "draft") {
+    return {
+      ok: false,
+      error: "invalid",
+      message: "Só dá para encerrar uma votação que já abriu.",
+    };
+  }
+
   // Fechar não mexe em opens_at; abrir e rascunho o limpam (já não valem).
   let changes: Partial<typeof editions.$inferInsert> = { votingStatus: parsedStatus.data };
   if (parsedStatus.data === "closed") {
