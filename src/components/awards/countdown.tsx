@@ -5,8 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   announcementText,
+  countdownCaption,
   countdownPlan,
+  dateLine,
   remaining,
+  type LiveKind,
   type Remaining,
 } from "@/lib/countdown";
 import { formatBrasilia } from "@/lib/schedule";
@@ -15,7 +18,13 @@ import { cn } from "@/lib/utils";
 
 type CountdownEdition = Pick<
   EditionDTO,
-  "votingStatus" | "opensAt" | "closesAt" | "countdownMode" | "serverNow"
+  | "votingStatus"
+  | "opensAt"
+  | "closesAt"
+  | "hideResults"
+  | "resultsAt"
+  | "countdownMode"
+  | "serverNow"
 >;
 
 /** `banner`: abaixo do selo de status; `box`: dentro da caixa dourada do aviso. */
@@ -29,7 +38,8 @@ const dateLineClass =
  * edição tem data relevante; sem data nada é desenhado.
  */
 export function Countdown({ edition, slot }: { edition: CountdownEdition; slot: Slot }) {
-  const plan = countdownPlan(edition);
+  // Com a hora do banco, uma publicação já vencida deixa de ser contada.
+  const plan = countdownPlan(edition, Date.parse(edition.serverNow));
   if (!plan) return null;
 
   // Depois de encerrada, o selo e o aviso já dizem que acabou: nada a acrescentar.
@@ -39,9 +49,7 @@ export function Countdown({ edition, slot }: { edition: CountdownEdition; slot: 
   if (edition.countdownMode === "none") {
     if (slot !== "banner") return null;
     return (
-      <p className={dateLineClass}>
-        {plan.kind === "closing" ? "Encerra" : "Abre"} em {when}
-      </p>
+      <p className={dateLineClass}>{dateLine(plan.kind, when)}</p>
     );
   }
   if (edition.countdownMode !== slot) return null;
@@ -55,6 +63,7 @@ export function Countdown({ edition, slot }: { edition: CountdownEdition; slot: 
       serverNow={edition.serverNow}
       when={when}
       slot={slot}
+      resultsWithClosing={!edition.hideResults}
     />
   );
 }
@@ -67,12 +76,15 @@ function LiveCountdown({
   serverNow,
   when,
   slot,
+  resultsWithClosing,
 }: {
-  kind: "closing" | "opening";
+  kind: LiveKind;
   target: number;
   serverNow: string;
   when: string;
   slot: Slot;
+  /** Os resultados ficam públicos no próprio encerramento. */
+  resultsWithClosing: boolean;
 }) {
   const router = useRouter();
   // Começa com a hora do servidor: servidor e navegador desenham o mesmo na hidratação.
@@ -124,12 +136,16 @@ function LiveCountdown({
         {kind === "closing" ? (
           <p>
             Votação encerrada.{" "}
-            <Link href="/resultados" className="underline underline-offset-4">
-              Ver os resultados
-            </Link>
+            {resultsWithClosing ? (
+              <Link href="/resultados" className="underline underline-offset-4">
+                Ver os resultados
+              </Link>
+            ) : (
+              "Atualizando…"
+            )}
           </p>
         ) : (
-          <p>A votação abriu. Atualizando…</p>
+          <p>{announcementText(kind, left)} Atualizando…</p>
         )}
       </div>
     );
@@ -141,11 +157,7 @@ function LiveCountdown({
     { value: left.minutes, label: "min" },
     { value: left.seconds, label: "seg" },
   ];
-  const caption = urgent
-    ? "Últimos minutos para votar"
-    : kind === "closing"
-      ? "A votação encerra em"
-      : "A votação abre em";
+  const caption = urgent ? "Últimos minutos para votar" : countdownCaption(kind);
 
   return (
     <div
@@ -217,7 +229,7 @@ function LiveCountdown({
             : "mt-3 text-xs font-normal text-primary/80 normal-case sm:text-sm",
         )}
       >
-        {kind === "closing" ? "Encerra" : "Abre"} em {when}
+        {dateLine(kind, when)}
       </p>
       <Announcement kind={kind} left={left} />
     </div>
@@ -225,7 +237,7 @@ function LiveCountdown({
 }
 
 /** Leitor de tela: avisa só quando o texto muda (no máximo a cada minuto). */
-function Announcement({ kind, left }: { kind: "closing" | "opening"; left: Remaining }) {
+function Announcement({ kind, left }: { kind: LiveKind; left: Remaining }) {
   return (
     <p className="sr-only" aria-live="polite" aria-atomic>
       {announcementText(kind, left)}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { announcementText, countdownPlan, remaining, scheduleSummary } from "./countdown";
+import {
+  announcementText,
+  countdownCaption,
+  countdownPlan,
+  dateLine,
+  remaining,
+  scheduleSummary, nextTransition } from "./countdown";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -116,5 +122,116 @@ describe("scheduleSummary", () => {
 
   it("sem agendamento devolve null", () => {
     expect(scheduleSummary({ votingStatus: "open", opensAt: null, closesAt: null }, now)).toBeNull();
+  });
+});
+
+describe("publicação dos resultados", () => {
+  const closesAt = "2026-12-21T02:59:00.000Z"; // 20/12 às 23:59 em Brasília
+  const resultsAt = "2026-12-25T23:00:00.000Z"; // 25/12 às 20:00 em Brasília
+  const now = new Date("2026-12-10T15:00:00Z");
+  const hidden = { hideResults: true, resultsAt: null };
+  const scheduled = { hideResults: true, resultsAt };
+
+  it("encerrada, oculta e com publicação futura conta até a publicação", () => {
+    expect(countdownPlan({ votingStatus: "closed", opensAt: null, closesAt, ...scheduled })).toEqual({
+      kind: "results",
+      target: at(resultsAt),
+    });
+    expect(
+      countdownPlan({ votingStatus: "closed", opensAt: null, closesAt: null, ...scheduled }, at(resultsAt) - 1),
+    ).toEqual({ kind: "results", target: at(resultsAt) });
+  });
+
+  it("publicação já vencida, oculta sem data ou não encerrada não vira 'results'", () => {
+    expect(
+      countdownPlan({ votingStatus: "closed", opensAt: null, closesAt, ...scheduled }, at(resultsAt)),
+    ).toEqual({ kind: "ended", target: at(closesAt) });
+    expect(countdownPlan({ votingStatus: "closed", opensAt: null, closesAt, ...hidden })).toEqual({
+      kind: "ended",
+      target: at(closesAt),
+    });
+    expect(countdownPlan({ votingStatus: "open", opensAt: null, closesAt, ...scheduled })).toEqual({
+      kind: "closing",
+      target: at(closesAt),
+    });
+  });
+
+  it("resumo: resultados agendados e ocultos", () => {
+    expect(scheduleSummary({ votingStatus: "closed", opensAt: null, closesAt: null, ...scheduled }, now)).toBe(
+      "Resultados agendados para 25/12 às 20:00",
+    );
+    expect(scheduleSummary({ votingStatus: "closed", opensAt: null, closesAt: null, ...hidden }, now)).toBe(
+      null,
+    );
+    // Encerrada e sem data: a etiqueta do painel já diz que estão ocultos.
+    expect(scheduleSummary({ votingStatus: "closed", opensAt: null, closesAt, ...hidden }, now)).toBe(
+      "Encerrada automaticamente em 20/12 às 23:59",
+    );
+    expect(scheduleSummary({ votingStatus: "closed", opensAt: null, closesAt, ...scheduled }, now)).toBe(
+      "Encerrada automaticamente em 20/12 às 23:59. Resultados agendados para 25/12 às 20:00",
+    );
+  });
+
+  it("resumo: publicação já vencida volta ao texto de antes", () => {
+    expect(
+      scheduleSummary({ votingStatus: "closed", opensAt: null, closesAt, ...scheduled }, new Date("2026-12-26T00:00:00Z")),
+    ).toBe("Encerrada automaticamente em 20/12 às 23:59");
+  });
+
+  it("resumo: aberta com publicação junto do encerramento ou depois dele", () => {
+    expect(
+      scheduleSummary({ votingStatus: "open", opensAt: null, closesAt, hideResults: true, resultsAt: closesAt }, now),
+    ).toBe("Encerra em 20/12 às 23:59 (junto com a publicação dos resultados)");
+    expect(scheduleSummary({ votingStatus: "open", opensAt: null, closesAt, ...scheduled }, now)).toBe(
+      "Encerra em 20/12 às 23:59. Resultados agendados para 25/12 às 20:00",
+    );
+    expect(scheduleSummary({ votingStatus: "open", opensAt: null, closesAt, ...hidden }, now)).toBe(
+      "Encerra em 20/12 às 23:59. Resultados ocultos",
+    );
+  });
+
+  it("resumo: rascunho agendado com encerramento e publicação juntos", () => {
+    expect(
+      scheduleSummary(
+        { votingStatus: "draft", opensAt: "2026-12-15T13:00:00.000Z", closesAt, hideResults: true, resultsAt: closesAt },
+        now,
+      ),
+    ).toBe("Abre em 15/12 às 10:00 e encerra em 20/12 às 23:59 (junto com a publicação dos resultados)");
+  });
+});
+
+describe("contagem dos resultados (textos)", () => {
+  const left = remaining(at("2026-12-25T23:00:00Z"), at("2026-12-23T22:00:00Z"));
+
+  it("legenda, linha da data e frase para leitor de tela", () => {
+    expect(countdownCaption("results")).toBe("Os resultados saem em");
+    expect(dateLine("results", "25/12/2026 às 20:00")).toBe("Resultados em 25/12/2026 às 20:00");
+    expect(announcementText("results", left)).toBe(
+      "Faltam 2 dias e 1 hora para os resultados saírem.",
+    );
+    expect(announcementText("results", { ...left, phase: "done" })).toBe("Os resultados saíram.");
+  });
+});
+
+describe("nextTransition", () => {
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  const edition = (opensAt: string | null, closesAt: string | null, resultsAt: string | null) => ({
+    opensAt,
+    closesAt,
+    resultsAt,
+  });
+
+  it("devolve o horário futuro mais próximo entre todas as edições", () => {
+    const list = [
+      edition(null, "2026-12-22T00:00:00Z", "2026-12-25T00:00:00Z"),
+      edition("2026-12-21T00:00:00Z", null, null),
+    ];
+    expect(nextTransition(list, now)).toBe(Date.parse("2026-12-21T00:00:00Z"));
+  });
+
+  it("ignora horários vencidos ou iguais a agora", () => {
+    const list = [edition("2026-12-19T00:00:00Z", "2026-12-20T12:00:00Z", null)];
+    expect(nextTransition(list, now)).toBeNull();
+    expect(nextTransition([], now)).toBeNull();
   });
 });

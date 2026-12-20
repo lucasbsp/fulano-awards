@@ -18,6 +18,7 @@ import {
   MAX_ABOUT_WORK_TITLE_LENGTH,
   safeHttpsUrl,
 } from "@/lib/about";
+import { RESULTS_MODES, SCHEDULE_RESOLUTIONS } from "@/lib/results-schedule";
 import { COUNTDOWN_MODES, parseBrasiliaLocal } from "@/lib/schedule";
 import { MAX_SITE_NAME_LENGTH } from "@/lib/site";
 
@@ -218,33 +219,72 @@ const optionalBrasiliaDate = z
 
 const futureMessage = "Informe uma data e hora no futuro.";
 
-/** Agendamento da edição; `now` é injetável nos testes. */
-export function buildScheduleSchema(now: () => Date = () => new Date()) {
-  return z
-    .object({
-      id: idSchema,
-      opensAt: optionalBrasiliaDate,
-      closesAt: optionalBrasiliaDate,
-      countdownMode: z.enum(COUNTDOWN_MODES, {
-        error: "Escolha como mostrar a contagem.",
-      }),
-    })
-    .superRefine((value, ctx) => {
-      const { opensAt, closesAt } = value;
-      if (closesAt && closesAt.getTime() <= now().getTime()) {
-        ctx.addIssue({ code: "custom", path: ["closesAt"], message: futureMessage });
-      }
-      if (opensAt && closesAt && closesAt.getTime() <= opensAt.getTime()) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["closesAt"],
-          message: "O encerramento precisa ser depois da abertura.",
-        });
-      }
-    });
-}
+export const countdownModeSchema = z.enum(COUNTDOWN_MODES, {
+  error: "Escolha como mostrar a contagem.",
+});
 
-export const scheduleSchema = buildScheduleSchema();
+/** Data da publicação dos resultados (datetime-local, Brasília); vazio vira `null`. */
+const optionalResultsDate = z
+  .string()
+  .trim()
+  .transform((value, ctx) => {
+    if (value === "") return null;
+    const date = parseBrasiliaLocal(value);
+    if (!date) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Informe uma data e hora válidas para a publicação dos resultados.",
+      });
+    }
+    return date;
+  });
+
+const resultsModeSchema = z.enum(RESULTS_MODES, {
+  error: "Escolha como publicar os resultados.",
+});
+
+/**
+ * Formulário do agendamento (só o formato dos campos): as regras entre as datas
+ * ficam em planSchedule (src/lib/results-schedule.ts). `resultsMode` vazio = "publish".
+ */
+export const scheduleFormSchema = z.object({
+  id: idSchema,
+  intent: z.enum(["schedule-open", "schedule-close", "remove"], {
+    error: "Escolha o que agendar.",
+  }),
+  opensAt: optionalBrasiliaDate,
+  closesAt: optionalBrasiliaDate,
+  countdownMode: countdownModeSchema,
+  resultsMode: z.preprocess((value) => (value === "" ? "publish" : value), resultsModeSchema),
+  resultsAt: optionalResultsDate,
+  resolution: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z
+      .enum(SCHEDULE_RESOLUTIONS, {
+        error: "Escolha uma das opções para resolver a data da publicação dos resultados.",
+      })
+      .optional(),
+  ),
+});
+
+/**
+ * Escolha da publicação dos resultados (ao encerrar ou depois). `at` é exigido em
+ * "schedule"; o "no futuro" é conferido pela ação com o relógio do banco.
+ */
+export const resultsChoiceSchema = z
+  .object({
+    mode: resultsModeSchema,
+    at: optionalResultsDate.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.mode === "schedule" && !value.at) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["at"],
+        message: "Informe a data e hora da publicação dos resultados.",
+      });
+    }
+  });
 
 /** Escolha ao reabrir uma votação cujo prazo já passou. */
 export const reopenSchema = z

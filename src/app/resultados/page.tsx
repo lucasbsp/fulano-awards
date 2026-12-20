@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CtaLink } from "@/components/about/about-parts";
+import { NoticeBox } from "@/components/awards/awards-hero";
+import { Countdown } from "@/components/awards/countdown";
 import { CategoryResults } from "@/components/results/category-results";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getViewer } from "@/lib/dal";
-import { getActiveEdition, getPublicAbout, getResults } from "@/lib/queries";
+import { editionTitle } from "@/lib/edition-title";
+import { getPublicAbout, getResultsForViewer } from "@/lib/queries";
+import { lockedMessage, previewNotice } from "@/lib/results-view";
+import type { EditionDTO } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Resultados" };
 
 export default function ResultsPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8">
-      <h1 className="font-heading text-[1.75rem] leading-tight font-black">Resultados</h1>
+      <h1 className="font-heading text-[1.75rem] leading-tight font-black max-sm:text-center">Resultados</h1>
       <Suspense fallback={<Skeleton className="h-60 w-full" />}>
         <ResultsContent />
       </Suspense>
@@ -23,34 +28,23 @@ export default function ResultsPage() {
 async function ResultsContent() {
   const viewer = await getViewer();
   const isAdmin = viewer?.isAdmin ?? false;
-  const edition = await getActiveEdition();
-
-  if (!edition) return <p>Nenhuma edição ativa.</p>;
-
-  // Antes do encerramento os votos nem são consultados para quem não é admin.
-  if (edition.votingStatus !== "closed" && !isAdmin) {
-    return (
-      <p>
-        {edition.votingStatus === "draft"
-          ? "A votação ainda não começou."
-          : "Os resultados serão publicados quando a votação encerrar."}
-      </p>
-    );
-  }
-
-  const results = await getResults();
+  // A consulta de votos só roda para o visitante quando os resultados são públicos.
+  const results = await getResultsForViewer(isAdmin);
   if (!results) return <p>Nenhuma edição ativa.</p>;
 
+  if (results.locked) return <Locked reason={results.reason} edition={results.edition} />;
+
   const about = await getPublicAbout();
+  const preview = previewNotice(results.edition);
 
   return (
     <>
-      <p className="text-muted-foreground">
-        {results.edition.name} ({results.edition.year})
+      <p className="text-muted-foreground max-sm:text-center">
+        {editionTitle(results.edition.name, results.edition.year)}
       </p>
-      {results.edition.votingStatus !== "closed" && (
+      {preview && (
         <p role="status" className="rounded-lg border bg-muted p-3">
-          Prévia visível só para administradores: a votação não foi encerrada.
+          {preview}
         </p>
       )}
       {isAdmin && (
@@ -78,5 +72,35 @@ async function ResultsContent() {
         </section>
       )}
     </>
+  );
+}
+
+/** Visitante antes da publicação: só a mensagem e, se agendada, a contagem. */
+function Locked({
+  reason,
+  edition,
+}: {
+  reason: "not-closed" | "scheduled" | "hidden";
+  edition: EditionDTO;
+}) {
+  const text = lockedMessage(reason, edition);
+  const mode = edition.countdownMode;
+  if (reason !== "scheduled" || mode === "none") return <p className="max-sm:text-center">{text}</p>;
+
+  const countdown = <Countdown edition={edition} slot={mode} />;
+  // Caixa dourada: a mensagem vai dentro dela, como na home.
+  if (mode === "box") {
+    return (
+      <NoticeBox>
+        <p className="text-center text-balance">{text}</p>
+        {countdown}
+      </NoticeBox>
+    );
+  }
+  return (
+    <div>
+      <p className="max-sm:text-center">{text}</p>
+      {countdown}
+    </div>
   );
 }

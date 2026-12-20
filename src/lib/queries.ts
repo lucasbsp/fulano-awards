@@ -21,7 +21,7 @@ import {
   safeHttpsUrl,
 } from "@/lib/about";
 import { normalizeHex } from "@/lib/colors";
-import { effectiveStatusSql, serverNowSql } from "@/lib/edition-status";
+import { effectiveStatusSql, resultsPublicSql, serverNowSql } from "@/lib/edition-status";
 import { isUndefinedTable } from "@/lib/db-errors";
 import { safeImageSrc } from "@/lib/image-input";
 import { DEFAULT_SITE_NAME } from "@/lib/site";
@@ -90,12 +90,14 @@ function withSafeEditionVisual<
     bannerUrl: string | null;
     opensAt: Date | null;
     closesAt: Date | null;
+    resultsAt: Date | null;
   },
 >(edition: T) {
   return {
     ...edition,
     opensAt: edition.opensAt?.toISOString() ?? null,
     closesAt: edition.closesAt?.toISOString() ?? null,
+    resultsAt: edition.resultsAt?.toISOString() ?? null,
     accentColor: normalizeHex(edition.accentColor),
     bannerColor: normalizeHex(edition.bannerColor),
     bannerUrl: safeImageSrc(edition.bannerUrl),
@@ -307,6 +309,9 @@ export async function getActiveEdition(): Promise<EditionInfo | null> {
       votingStatus: effectiveStatusSql,
       opensAt: editions.opensAt,
       closesAt: editions.closesAt,
+      hideResults: editions.hideResults,
+      resultsAt: editions.resultsAt,
+      resultsPublic: resultsPublicSql,
       countdownMode: editions.countdownMode,
       serverNow: serverNowSql,
       accentColor: editions.accentColor,
@@ -322,8 +327,11 @@ export async function getActiveEdition(): Promise<EditionInfo | null> {
 /** Edição ativa com categorias e indicados, sem contagem de votos (é pública). */
 export async function getActiveCatalog(): Promise<CatalogDTO> {
   await connection();
-  const edition = await getActiveEdition();
-  if (!edition) return null;
+  const active = await getActiveEdition();
+  if (!active) return null;
+  // Vai para o navegador: a data dos resultados só depois do encerramento.
+  const edition =
+    active.votingStatus === "closed" ? active : { ...active, resultsAt: null };
   // Antes de começar, os indicados nem saem do servidor.
   if (edition.votingStatus === "draft") return { edition, categories: [] };
 
@@ -402,6 +410,9 @@ export async function listEditions(): Promise<EditionListItem[]> {
         votingStatus: effectiveStatusSql,
         opensAt: editions.opensAt,
         closesAt: editions.closesAt,
+        hideResults: editions.hideResults,
+        resultsAt: editions.resultsAt,
+        resultsPublic: resultsPublicSql,
         countdownMode: editions.countdownMode,
         serverNow: serverNowSql,
         isActive: editions.isActive,
@@ -605,18 +616,56 @@ export async function getGame(id: number): Promise<GameDetail | null> {
   };
 }
 
-/**
- * Resultados da edição ativa; jogos sem voto aparecem e empatados no topo são
- * todos vencedores. Quem chama decide se o visitante pode ver (admin ou closed).
- */
-export async function getResults(): Promise<{
+export type ResultsData = {
   edition: EditionInfo;
   categories: CategoryResultDTO[];
-} | null> {
+};
+
+/**
+ * Resultado de `getResultsForViewer`. Com `locked: true` a consulta de votos NÃO
+ * foi executada: só vem a edição, para a tela montar a mensagem.
+ *   "not-closed": a votação não foi encerrada (edition.votingStatus "draft" ou "open");
+ *   "scheduled":  encerrada, resultados ocultos com publicação agendada (edition.resultsAt);
+ *   "hidden":     encerrada, resultados ocultos sem data (o admin publica quando quiser).
+ */
+export type ViewerResults =
+  | ({ locked: false } & ResultsData)
+  | { locked: true; reason: "not-closed" | "scheduled" | "hidden"; edition: EditionInfo };
+
+/**
+ * Resultados da edição ativa para quem está vendo a página. A decisão de mostrar
+ * fica aqui, dentro da consulta: visitante só recebe contagens com `resultsPublic`
+ * (relógio do banco); admin sempre recebe. `isAdmin` deve vir da sessão (getViewer).
+ * `null` = nenhuma edição ativa.
+ */
+export async function getResultsForViewer(isAdmin: boolean): Promise<ViewerResults | null> {
   await connection();
   const edition = await getActiveEdition();
   if (!edition) return null;
+  if (!isAdmin && !edition.resultsPublic) {
+    const reason =
+      edition.votingStatus !== "closed" ? "not-closed" : edition.resultsAt ? "scheduled" : "hidden";
+    return { locked: true, reason, edition };
+  }
+  return { locked: false, ...(await buildResults(edition)) };
+}
 
+/**
+ * Resultados sem nenhuma checagem de publicação: SÓ para chamar depois de
+ * requireAdmin / getAdminOrNull (exportação CSV, visão geral do painel).
+ */
+export async function getResultsAsAdmin(): Promise<ResultsData | null> {
+  await connection();
+  const edition = await getActiveEdition();
+  if (!edition) return null;
+  return buildResults(edition);
+}
+
+/**
+ * Jogos sem voto aparecem e empatados no topo são todos vencedores. Não verifica
+ * permissão: use getResultsForViewer ou getResultsAsAdmin.
+ */
+async function buildResults(edition: EditionInfo): Promise<ResultsData> {
   const list = await loadCategories(edition.id);
 
   return {

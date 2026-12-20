@@ -18,3 +18,11 @@ end)`;
 
 /** Hora atual do banco, como ISO UTC. */
 export const serverNowSql = sql<string>`to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+// Resultados públicos, com o relógio do banco. Mesma regra de `resultsArePublic`
+// em src/lib/schedule.ts: status efetivo "closed" e (não oculto, ou data de
+// publicação já vencida; igualdade conta como vencida).
+export const resultsPublicSql = sql<boolean>`((${effectiveStatusSql}) = 'closed' and (
+  ${editions.hideResults} = false
+  or (${editions.resultsAt} is not null and ${editions.resultsAt} <= now())
+))`;

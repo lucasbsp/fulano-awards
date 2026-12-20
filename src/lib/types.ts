@@ -33,6 +33,12 @@ export type EditionDTO = {
   /** Agendamento em ISO UTC; `null` = sem agendamento. */
   opensAt: string | null;
   closesAt: string | null;
+  /** Resultados ocultos ao encerrar (até `resultsAt` ou até o admin publicar). */
+  hideResults: boolean;
+  /** Publicação agendada dos resultados (ISO UTC); só com `hideResults`. */
+  resultsAt: string | null;
+  /** Resultados públicos agora (regra e relógio do banco; ver resultsArePublic). */
+  resultsPublic: boolean;
   countdownMode: "none" | "banner" | "box";
   /** Hora do banco (ISO UTC): a contagem não depende do relógio do visitante. */
   serverNow: string;
@@ -122,10 +128,23 @@ export type ActionResult<T> =
       message: string;
     };
 
+/**
+ * Conflito do agendamento da publicação dos resultados: nada foi gravado e o
+ * admin precisa escolher uma resolução. Datas já formatadas (Brasília) para a tela.
+ */
+export type ScheduleConflict = {
+  kind: "closing-missing" | "results-before-closing";
+  /** Encerramento digitado (formatado); `null` quando não há. */
+  closesAt: string | null;
+  /** Publicação dos resultados digitada (formatada). */
+  resultsAt: string;
+};
+
 export type FormState = {
   ok?: boolean;
   message?: string;
   fieldErrors?: Record<string, string>;
+  conflict?: ScheduleConflict;
 };
 
 /** Resultado da busca de um link no cadastro rápido de jogo. */

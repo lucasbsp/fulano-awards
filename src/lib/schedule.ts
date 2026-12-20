@@ -68,3 +68,18 @@ export function effectiveStatus(
   }
   return stored;
 }
+
+/**
+ * Resultados públicos = status EFETIVO "closed" E (hide_results = false OU
+ * (results_at definido E results_at <= agora)). `status` é o efetivo; `now` vem
+ * do relógio do banco. A mesma regra em SQL está em src/lib/edition-status.ts
+ * (`resultsPublicSql`); as duas precisam andar juntas.
+ */
+export function resultsArePublic(
+  edition: { status: VotingStatus; hideResults: boolean; resultsAt: Date | null },
+  now: Date,
+): boolean {
+  if (edition.status !== "closed") return false;
+  if (!edition.hideResults) return true;
+  return edition.resultsAt !== null && edition.resultsAt.getTime() <= now.getTime();
+}

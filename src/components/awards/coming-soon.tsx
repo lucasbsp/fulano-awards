@@ -13,7 +13,7 @@ const steps = [
   },
   {
     title: "Veja o resultado",
-    text: "Os totais ficam públicos quando a votação fechar.",
+    text: "Os totais ficam públicos quando os resultados forem publicados.",
   },
 ];
 

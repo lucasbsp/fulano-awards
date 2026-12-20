@@ -145,6 +145,13 @@ export const editions = pgTable(
     /** Agendamento (gravado em UTC); nulo = sem agendamento. Ver src/lib/schedule.ts. */
     opensAt: timestamp("opens_at", { withTimezone: true }),
     closesAt: timestamp("closes_at", { withTimezone: true }),
+    /**
+     * Publicação dos resultados. Padrão (hide_results = false): públicos ao encerrar.
+     * hide_results = true: ocultos até results_at (nulo = ocultos até o admin publicar).
+     * Ver resultsArePublic em src/lib/schedule.ts.
+     */
+    hideResults: boolean("hide_results").notNull().default(false),
+    resultsAt: timestamp("results_at", { withTimezone: true }),
     /** Contagem regressiva na tela: nenhuma, faixa ou caixa. */
     countdownMode: text("countdown_mode").$type<"none" | "banner" | "box">().notNull().default("banner"),
     createdAt: createdAt(),
@@ -155,6 +162,11 @@ export const editions = pgTable(
       .on(t.isActive)
       .where(sql`${t.isActive} = true`),
     check("editions_countdown_mode", sql`${t.countdownMode} in ('none', 'banner', 'box')`),
+    check("editions_results_at_hidden", sql`${t.resultsAt} is null or ${t.hideResults}`),
+    check(
+      "editions_results_order",
+      sql`${t.resultsAt} is null or ${t.closesAt} is null or ${t.resultsAt} >= ${t.closesAt}`,
+    ),
     check(
       "editions_schedule_order",
       sql`${t.opensAt} is null or ${t.closesAt} is null or ${t.closesAt} > ${t.opensAt}`,

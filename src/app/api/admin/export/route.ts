@@ -1,6 +1,6 @@
 import { buildResultsCsv, resultsFileName } from "@/lib/csv";
 import { getAdminOrNull } from "@/lib/dal";
-import { getResults } from "@/lib/queries";
+import { getResultsAsAdmin } from "@/lib/queries";
 
 export async function GET(): Promise<Response> {
   const headers = { "Cache-Control": "no-store" };
@@ -9,7 +9,7 @@ export async function GET(): Promise<Response> {
     return new Response("Acesso negado.", { status: 403, headers });
   }
 
-  const results = await getResults();
+  const results = await getResultsAsAdmin();
   if (!results) return new Response("Nenhuma edição ativa.", { status: 404, headers });
 
   const { edition, categories } = results;

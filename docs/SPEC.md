@@ -5,7 +5,7 @@ Votação de jogos por categoria. Caseiro, grátis, sem manutenção, 100% PT-BR
 ## Regras de negócio
 - Ver categorias/jogos é público; votar exige login (somente Google; login de dev só local).
 - 1 voto por categoria, que pode ser trocado ou retirado enquanto a votação estiver `open`.
-- Resultados (total de votos e %) só para admin até a votação ser `closed`; depois são públicos. Empatados são todos vencedores.
+- Resultados (total de votos e %) só para admin até a votação ser `closed`; depois são públicos, a menos que o admin os oculte ou agende a publicação (`hide_results`/`results_at`). Empatados são todos vencedores.
 - Admin (e-mails em `ADMIN_EMAILS`): CRUD de edições, categorias e jogos; muda status; exporta CSV.
 - Categorias do jogo são opcionais (0 ou mais); sem categoria na edição ativa ele não aparece na home, nos resultados nem no CSV. Link da Steam é opcional.
 - Identidade visual (admin): título, cor primária e logotipo do site; cor e banner por edição (em Edições); cor e imagem por categoria. Campo vazio (nulo) = visual padrão.

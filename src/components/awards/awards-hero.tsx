@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Countdown } from "@/components/awards/countdown";
 import { DEFAULT_PRIMARY_COLOR, editionTones } from "@/lib/colors";
+import { closedNotice } from "@/lib/results-view";
 import type { CatalogDTO, VotingStatus } from "@/lib/types";
 
 const statusLabels: Record<VotingStatus, string> = {
@@ -237,18 +238,25 @@ export function NoticeBox({ children }: { children: ReactNode }) {
 
 /** Caixa dourada de aviso e a linha de progresso abaixo do hero. */
 export function AwardsNotice(props: NoticeProps) {
+  const closed = props.status === "closed" ? closedNotice(props.edition) : null;
+
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 py-8">
       <NoticeBox>
-        {props.status === "closed" ? (
+        {closed ? (
           <p>
-            A votação foi encerrada.{" "}
-            <Link
-              href="/resultados"
-              className="underline underline-offset-4 hover:text-white"
-            >
-              Ver os resultados
-            </Link>
+            {closed.text}
+            {closed.link && (
+              <>
+                {" "}
+                <Link
+                  href="/resultados"
+                  className="underline underline-offset-4 hover:text-white"
+                >
+                  Ver os resultados
+                </Link>
+              </>
+            )}
           </p>
         ) : (
           <p>

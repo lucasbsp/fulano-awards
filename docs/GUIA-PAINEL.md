@@ -26,25 +26,30 @@ Um jogo só aparece no site se estiver **em pelo menos uma categoria** da ediç�
 
 | Botão em **Visão geral** | O que faz |
 |---|---|
-| **Abrir votação** / **Reabrir votação** | libera os votos |
-| **Encerrar votação** | bloqueia novos votos e **torna os resultados públicos**. Só aparece com a votação aberta |
-| **Voltar a rascunho** | esconde a votação do público |
-| **Ver resultados parciais** | mostra o andamento só para administradores |
+| **Abrir votação** / **Reabrir votação** | libera os votos; no rascunho, também permite [agendar a abertura](#agendar-abertura-e-encerramento) |
+| **Encerrar votação** | bloqueia novos votos (na hora ou [agendado](#agendar-abertura-e-encerramento)) e pergunta [o que fazer com os resultados](#ocultar-ou-agendar-a-publicação-dos-resultados). Só aparece com a votação aberta |
+| **Voltar a rascunho** | esconde a votação do público e apaga o agendamento; os votos são mantidos, e o painel pede confirmação |
+| **Ver resultados parciais** / **Ver resultados** | mostra os números só para administradores (antes ou depois de encerrar) |
+| **Publicar resultados** | com a votação encerrada e os resultados ocultos sem data, abre a janela **Resultados da edição**, já com **Publicar resultados agora** marcado |
+| **Alterar a publicação dos resultados** | com a votação encerrada e a publicação dos resultados agendada, muda a data, publica na hora ou mantém os resultados ocultos |
+| **Ocultar resultados** | com os resultados já públicos, esconde os resultados de novo |
 | **Visualizar planilha** | mostra os números na tela |
 | **Exportar CSV** | baixa a planilha (abre no Excel), com Edição, Ano, Categoria, Jogo, Votos e Percentual |
 
 ## Agendar abertura e encerramento
 
-Em vez de abrir e encerrar a votação na hora certa, você pode deixar o site fazer isso sozinho. Em **Visão geral**, clique em **Agendar** (no cartão da votação ou na linha da edição) e preencha:
+Em vez de abrir e encerrar a votação na hora certa, você pode deixar o site fazer isso sozinho. O agendamento fica dentro dos próprios botões, no cartão da votação ou na linha da edição, em **Visão geral**:
 
-- **Abre automaticamente em:** a votação abre sozinha nesse momento. Só aparece enquanto a edição está em **Rascunho**.
-- **Encerra automaticamente em:** a votação encerra sozinha e os resultados ficam públicos.
+- **Abrir votação** (rascunho): escolha **Abrir agora** ou **Agendar a abertura**. Ao agendar, informe **Abre em** e, se quiser, **Encerra em** (vazio: você encerra quando quiser) e o que fazer com os resultados.
+- **Encerrar votação** (aberta): escolha **Encerrar agora** ou **Agendar o encerramento** e informe **Encerra em**.
 
-Os campos são opcionais, e **Limpar** esvazia cada um. Dá para agendar só a abertura, só o encerramento ou os dois.
+A data é obrigatória para agendar. A única exceção: se a publicação dos resultados estiver agendada e você deixar o encerramento sem data, o painel oferece encerrar junto com a publicação.
+
+**Alterar ou remover.** Clique em **Alterar**, ao lado de "Abre em…" ou "Encerra em…". Ali também dá para escolher **Remover o agendamento**. Remover a abertura apaga junto o encerramento agendado; remover o encerramento deixa a votação aberta. Nos dois casos, uma data marcada para os resultados também sai, e eles ficam ocultos até você publicar.
 
 **Horário.** Datas e horas valem no horário de Brasília, não importa onde você ou os eleitores estejam. Em **Visão geral** o agendamento aparece escrito, por exemplo "Encerra em 20/12 às 23:59" ou "Encerrada automaticamente em 20/12 às 23:59". Não precisa deixar o painel aberto: a virada acontece no horário combinado.
 
-**Contagem regressiva para os eleitores.** Escolha uma das três opções em **Agendar**:
+**Contagem regressiva para os eleitores.** Quando há uma data marcada, a mesma janela mostra três opções (com a votação encerrada, ao [agendar a publicação dos resultados](#ocultar-ou-agendar-a-publicação-dos-resultados)):
 
 | Opção | O que o público vê |
 |---|---|
@@ -59,14 +64,50 @@ Na última hora a contagem fica vermelha com o texto "Últimos minutos para vota
 - **Definir um novo prazo:** informe a nova data e hora de encerramento.
 - **Reabrir sem prazo:** a votação fica aberta até você clicar em **Encerrar votação**.
 
-**O agendamento é limpo** quando você encerra a votação à mão, volta a rascunho ou ativa uma edição de novo (ela sempre volta como Rascunho). Se precisar, agende outra vez.
+Se os resultados estavam ocultos ou com data para sair, o painel avisa antes: reabrir **remove** essa escolha, e a votação volta ao normal (os resultados são publicados ao encerrar).
+
+**O agendamento de abertura e encerramento é limpo** quando você encerra a votação à mão, volta a rascunho ou ativa uma edição de novo (ela sempre volta como Rascunho). Se precisar, agende outra vez.
+
+## Ocultar ou agendar a publicação dos resultados
+
+Encerrar a votação e mostrar os resultados podem ser momentos diferentes. Isso serve, por exemplo, para revelar os vencedores em uma live. Se você não mexer em nada, continua como sempre: os resultados aparecem assim que a votação encerra.
+
+**Ao encerrar.** A janela de **Encerrar votação** tem três opções em **Publicação dos resultados**:
+
+| Opção | O que acontece |
+|---|---|
+| **Publicar resultados agora** (ou **ao encerrar**, se o encerramento for agendado) | todo mundo vê os resultados assim que a votação encerra |
+| **Agendar a publicação dos resultados** | você informa a data e a hora (horário de Brasília); até lá, só administradores veem |
+| **Manter os resultados ocultos** | ninguém além dos administradores vê, até você publicar os resultados |
+
+As mesmas escolhas aparecem em **Agendar a abertura**. O que for salvo vale quando a votação encerrar sozinha, e já vem marcado se você encerrar à mão.
+
+**Avisos antes de salvar.** Os resultados nunca saem antes de a votação encerrar. Por isso o painel pode pedir uma confirmação:
+
+- **Você marcou a data dos resultados, mas não a do encerramento:** ao confirmar, a votação encerra junto com a publicação dos resultados.
+- **A data dos resultados é antes do encerramento:** escolha entre antecipar o encerramento para a data dos resultados ou manter o encerramento e publicar os resultados junto.
+
+Em **Voltar e editar**, nada é salvo e o que você digitou continua lá.
+
+**Depois de encerrar.** O cartão mostra **Resultados ocultos**, **Resultados agendados** ou **Resultados públicos**, com um botão para cada situação:
+
+- **Publicar resultados** (ocultos, sem data): a janela **Resultados da edição** já vem com **Publicar resultados agora** marcado. Confirme no botão de baixo para os resultados ficarem visíveis para todo mundo, ou marque outra opção.
+- **Alterar a publicação dos resultados** (agendados): a janela vem com **Agendar a publicação dos resultados** marcado e a data atual.
+- **Ocultar resultados** (públicos): esconde os resultados de novo.
+
+Na janela, o botão de baixo acompanha a opção marcada: **Publicar resultados agora**, **Agendar publicação dos resultados** ou **Manter resultados ocultos**. Ao agendar, você também escolhe a **Contagem regressiva para os eleitores**.
+
+Para o público, a data da publicação dos resultados só aparece depois que a votação encerra.
+
+**Reabrir a votação** apaga a data marcada e a opção de ocultar os resultados. **Voltar a rascunho** e **Ativar** a edição de novo também apagam.
 
 ## Várias edições
 
 Na tabela **Edições**:
 
-- **Ativar** coloca a edição no site. Por segurança, ela sempre entra como **Rascunho**: para votar, é preciso abrir a votação. Se ela estava encerrada, os resultados voltam a ser públicos só depois de encerrar de novo.
+- **Ativar** coloca a edição no site. Por segurança, ela sempre entra como **Rascunho**: para votar, é preciso abrir a votação. Se ela estava encerrada, os resultados deixam de ser públicos até a votação encerrar de novo.
 - **Desativar** tira a edição do ar sem apagar nada. O site passa a mostrar "Em breve".
+- **Edição inativa** aparece como "Inativa" e não tem votação: para abrir, agendar ou publicar resultados, ative a edição primeiro.
 - **Excluir** apaga a edição, as categorias e os votos dela. A edição ativa não pode ser excluída.
 
 > **Atenção:** excluir um jogo, uma categoria ou uma edição apaga também os votos ligados a eles, e não dá para desfazer. A confirmação mostra quantos votos serão perdidos. Antes, baixe o CSV se quiser guardar o resultado.

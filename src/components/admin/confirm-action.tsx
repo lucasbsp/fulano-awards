@@ -82,9 +82,9 @@ export function ConfirmAction({
           {triggerContent ?? label}
         </DialogTrigger>
       )}
-      <DialogContent className="border-t-4 border-t-primary text-left font-normal">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto border-t-4 border-t-primary text-left font-normal">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className="pr-10 leading-snug">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>

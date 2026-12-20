@@ -8,6 +8,7 @@ import { HeaderTabs } from "@/components/header/header-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getViewer, type SessionUser } from "@/lib/dal";
 import { getActiveEdition, getSiteSettings } from "@/lib/queries";
+import { showResultsTabs } from "@/lib/results-view";
 
 export function SiteHeader() {
   return (
@@ -42,8 +43,8 @@ async function HeaderContent() {
     getSiteSettings(),
   ]);
 
-  // Com a votação encerrada, todos veem as abas (a parcial do admin fica no /admin).
-  if (edition?.votingStatus === "closed") {
+  // Abas com os resultados públicos; o admin as vê já no encerramento.
+  if (showResultsTabs(edition, viewer?.isAdmin ?? false)) {
     return (
       <div className="flex min-h-18 flex-wrap items-center gap-x-8 px-4 sm:px-8">
         <Brand className="min-h-18 flex-1 sm:flex-none" />

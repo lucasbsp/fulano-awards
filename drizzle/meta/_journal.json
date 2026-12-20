@@ -64,6 +64,13 @@
       "when": 1797005704025,
       "tag": "0008_icone_do_site",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797738151017,
+      "tag": "0009_publicacao_resultados",
+      "breakpoints": true
     }
   ]
 }

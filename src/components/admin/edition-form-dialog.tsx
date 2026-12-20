@@ -34,7 +34,7 @@ export function EditionFormDialog({ edition }: { edition?: EditionValues }) {
       }
       triggerVariant={edition ? "ghost" : "default"}
       triggerClassName={
-        edition ? "text-primary max-sm:min-h-11 max-sm:flex-1 max-sm:rounded-md max-sm:border max-sm:border-border" : undefined
+        edition ? "flex-1 rounded-md border-border text-primary sm:px-2" : undefined
       }
       title={edition ? "Editar edição" : "Nova edição"}
       action={edition ? updateEdition : createEdition}

@@ -10,7 +10,7 @@ const links = [
   { href: "/resultados", label: "Resultados" },
 ] as const;
 
-/** Abas do site com a votação encerrada. */
+/** Abas do site quando há resultados para ver. */
 export function HeaderTabs({ className }: { className?: string }) {
   // Em rota com parâmetro dinâmico o usePathname suspende.
   return (

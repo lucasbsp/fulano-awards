@@ -3,9 +3,10 @@ import {
   effectiveStatus,
   formatBrasilia,
   parseBrasiliaLocal,
+  resultsArePublic,
   toBrasiliaLocal,
 } from "./schedule";
-import { buildScheduleSchema, reopenSchema } from "./validation";
+import { reopenSchema } from "./validation";
 
 describe("fuso de Brasília", () => {
   it("converte Brasília para UTC, inclusive a virada de dia", () => {
@@ -69,37 +70,42 @@ describe("effectiveStatus", () => {
   });
 });
 
-describe("validação do agendamento", () => {
-  const now = () => new Date("2026-06-10T12:00:00Z");
-  const schema = buildScheduleSchema(now);
-  const base = { id: "1", opensAt: "", closesAt: "", countdownMode: "banner" };
-
-  it("aceita datas opcionais", () => {
-    const parsed = schema.safeParse(base);
-    expect(parsed.success && parsed.data.opensAt).toBeNull();
-    const both = schema.safeParse({ ...base, opensAt: "2026-06-11T10:00", closesAt: "2026-06-12T10:00" });
-    expect(both.success && both.data.closesAt?.toISOString()).toBe("2026-06-12T13:00:00.000Z");
-  });
-
-  it("exige encerramento depois da abertura e no futuro", () => {
-    const order = schema.safeParse({ ...base, opensAt: "2026-06-12T10:00", closesAt: "2026-06-11T10:00" });
-    expect(!order.success && order.error.issues[0].message).toBe(
-      "O encerramento precisa ser depois da abertura.",
-    );
-    const past = schema.safeParse({ ...base, closesAt: "2026-06-10T08:00" });
-    expect(!past.success && past.error.issues[0].message).toBe("Informe uma data e hora no futuro.");
-  });
-
-  it("recusa data inválida e modo de contagem desconhecido", () => {
-    expect(schema.safeParse({ ...base, closesAt: "amanhã" }).success).toBe(false);
-    expect(schema.safeParse({ ...base, countdownMode: "x" }).success).toBe(false);
-  });
-
+describe("validação ao reabrir", () => {
   it("reabrir com novo prazo exige data futura", () => {
     expect(reopenSchema.safeParse({}).success).toBe(true);
     expect(reopenSchema.safeParse({ reopen: "no-deadline" }).success).toBe(true);
     expect(reopenSchema.safeParse({ reopen: "new-deadline" }).success).toBe(false);
     expect(reopenSchema.safeParse({ reopen: "new-deadline", closesAt: "2020-01-01T10:00" }).success).toBe(false);
     expect(reopenSchema.safeParse({ reopen: "new-deadline", closesAt: "2999-01-01T10:00" }).success).toBe(true);
+  });
+});
+
+describe("resultsArePublic", () => {
+  const now = new Date("2026-06-10T12:00:00Z");
+  const before = new Date("2026-06-09T12:00:00Z");
+  const after = new Date("2026-06-11T12:00:00Z");
+
+  it("só vale com a votação encerrada", () => {
+    for (const status of ["draft", "open"] as const) {
+      expect(resultsArePublic({ status, hideResults: false, resultsAt: null }, now)).toBe(false);
+      expect(resultsArePublic({ status, hideResults: true, resultsAt: before }, now)).toBe(false);
+    }
+  });
+
+  it("encerrada sem ocultar é pública (padrão de sempre)", () => {
+    expect(resultsArePublic({ status: "closed", hideResults: false, resultsAt: null }, now)).toBe(true);
+  });
+
+  it("oculta sem data fica oculta até o admin publicar", () => {
+    expect(resultsArePublic({ status: "closed", hideResults: true, resultsAt: null }, now)).toBe(false);
+  });
+
+  it("oculta com data futura fica oculta; com data passada já é pública", () => {
+    expect(resultsArePublic({ status: "closed", hideResults: true, resultsAt: after }, now)).toBe(false);
+    expect(resultsArePublic({ status: "closed", hideResults: true, resultsAt: before }, now)).toBe(true);
+  });
+
+  it("no mesmo instante da data, já é pública (<=)", () => {
+    expect(resultsArePublic({ status: "closed", hideResults: true, resultsAt: now }, now)).toBe(true);
   });
 });

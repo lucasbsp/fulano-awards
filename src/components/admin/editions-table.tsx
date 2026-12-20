@@ -6,8 +6,10 @@ import {
 import { ConfirmAction } from "@/components/admin/confirm-action";
 import { EditionFormDialog } from "@/components/admin/edition-form-dialog";
 import { deletedVotesWarning, plural } from "@/components/admin/format";
-import { ScheduleDialog } from "@/components/admin/schedule-dialog";
-import { scheduleSummary } from "@/lib/countdown";
+import { ResultsActions } from "@/components/admin/results-actions";
+import { VotingDialog } from "@/components/admin/voting-dialog";
+import { resultsState, resultsStateLabels } from "@/lib/admin-results";
+import { hasSchedule, publishesWithClosing, scheduleSummary } from "@/lib/countdown";
 import type { EditionListItem } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +30,9 @@ function activateWarning(
   ];
   if (edition.votingStatus === "closed") {
     parts.push(
-      "Os resultados dela deixam de ser públicos até a votação ser encerrada de novo.",
+      edition.resultsPublic
+        ? "Os resultados dela deixam de ser públicos até a votação ser encerrada de novo."
+        : "O que foi definido para a publicação dos resultados dela é removido.",
     );
   }
   if (current) parts.push(`${current.name} deixa de ser a edição ativa.`);
@@ -47,7 +51,7 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
         <p>Nenhuma edição cadastrada.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-140 text-left max-sm:block max-sm:min-w-0">
+          <table className="w-full text-left max-sm:block">
             <thead className="text-[0.8125rem] text-muted-foreground max-sm:hidden">
               <tr>
                 <th scope="col" className="py-2.5 font-semibold">
@@ -56,7 +60,7 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
                 <th scope="col" className="font-semibold">
                   Status
                 </th>
-                <th scope="col" className="font-semibold">
+                <th scope="col" className="pr-3 font-semibold">
                   Categorias
                 </th>
                 <th scope="col" className="font-semibold">
@@ -68,34 +72,65 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
               </tr>
             </thead>
             <tbody className="max-sm:block">
-              {editions.map((edition) => (
+              {editions.map((edition) => {
+                const summary = edition.isActive
+                  ? scheduleSummary(edition, new Date(edition.serverNow))
+                  : null;
+                const resultsLabel =
+                  edition.isActive &&
+                  edition.votingStatus === "closed" &&
+                  resultsState(edition) !== "scheduled"
+                    ? resultsStateLabels[resultsState(edition)]
+                    : null;
+                return (
                 <tr
                   key={edition.id}
-                  className="border-t max-sm:grid max-sm:grid-cols-[auto_1fr_auto] max-sm:items-center max-sm:py-3"
+                  className="border-t sm:[&>td]:py-4 sm:[&>th]:py-4 max-sm:grid max-sm:grid-cols-[auto_1fr_auto] max-sm:items-center max-sm:py-3"
                 >
                   <th
                     scope="row"
-                    className="py-3 pr-3 font-bold max-sm:col-span-2 max-sm:py-0"
+                    className="py-3 pr-3 font-bold max-sm:col-span-2 max-sm:py-0 max-sm:text-base"
                   >
                     {edition.name} ({edition.year})
                   </th>
-                  <td className="pr-3 max-sm:pr-0">
+                  {/* No celular a célula se desfaz: a etiqueta fica ao lado do nome e o resto desce. */}
+                  <td className="pr-3 max-sm:contents">
                     <span
                       className={cn(
-                        "rounded-full px-2.5 py-1 text-[0.8125rem] whitespace-nowrap",
+                        "rounded-full px-2.5 py-1 text-[0.8125rem] whitespace-nowrap max-sm:justify-self-end",
                         edition.isActive ? "bg-chart-4/35" : "bg-accent",
                       )}
                     >
-                      {edition.isActive && "Ativa · "}
-                      {statusLabels[edition.votingStatus]}
+                      {/* Inativa não tem votação em andamento: o status guardado não importa. */}
+                      {edition.isActive ? `Ativa · ${statusLabels[edition.votingStatus]}` : "Inativa"}
                     </span>
-                    {scheduleSummary(edition, new Date(edition.serverNow)) && (
-                      <span className="mt-1 block text-xs text-muted-foreground max-sm:text-[0.8125rem]">
-                        {scheduleSummary(edition, new Date(edition.serverNow))}
-                      </span>
+                    {/* No celular o resumo vira uma caixa: uma informação por linha. */}
+                    {edition.isActive && (summary || resultsLabel) && (
+                      <div className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground max-sm:col-span-3 max-sm:mt-3 max-sm:gap-2 max-sm:rounded-lg max-sm:bg-muted/40 max-sm:p-3 max-sm:text-sm">
+                        {summary?.split(". ").map((line) => (
+                          <span key={line} className="block">
+                            {line}
+                          </span>
+                        ))}
+                        {publishesWithClosing(edition) && (
+                          <span className="block">Resultados ocultos até essa data</span>
+                        )}
+                        {/* Agendados: a linha com a data já diz isso. */}
+                        {resultsLabel && (
+                          <span className="block sm:font-bold sm:text-primary">{resultsLabel}</span>
+                        )}
+                        {hasSchedule(edition) && (
+                          <VotingDialog
+                            key={`change-${edition.votingStatus}`}
+                            edition={edition}
+                            change
+                            className="-mt-3 -ml-2 -mb-2 flex w-fit sm:-mt-2"
+                          />
+                        )}
+                      </div>
                     )}
                   </td>
-                  <td className="max-sm:mt-1 max-sm:text-[0.8125rem] max-sm:text-muted-foreground">
+                  <td className="pr-3 max-sm:mt-1 max-sm:pr-0 max-sm:text-[0.8125rem] max-sm:text-muted-foreground">
                     <span className="max-sm:hidden">
                       {edition.categoryCount}
                     </span>
@@ -103,7 +138,7 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
                       {plural(edition.categoryCount, "categoria", "categorias")}
                     </span>
                   </td>
-                  <td className="max-sm:mt-1 max-sm:text-[0.8125rem] max-sm:text-muted-foreground">
+                  <td className="pr-3 max-sm:mt-1 max-sm:pr-0 max-sm:text-[0.8125rem] max-sm:text-muted-foreground">
                     <span className="max-sm:hidden">{edition.voteCount}</span>
                     <span className="sm:hidden">
                       {" · "}
@@ -111,7 +146,9 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
                     </span>
                   </td>
                   <td className="max-sm:col-span-3 max-sm:mt-3">
-                    <div className="flex justify-end max-sm:gap-2">
+                    {/* Um bloco só, de largura fixa no computador: as bordas batem entre linhas e botões. */}
+                    <div className="ml-auto flex flex-col gap-2 sm:w-48 lg:w-60">
+                    <div className="flex gap-2">
                       {edition.isActive && (
                         <ConfirmAction
                           label="Desativar"
@@ -120,7 +157,7 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
                           description="Ela sai da página inicial e ninguém consegue votar. Categorias e votos são mantidos. Ao ativar de novo, a votação volta como Rascunho."
                           variant="ghost"
                           size="xl"
-                          triggerClassName="text-primary max-sm:min-h-11 max-sm:flex-1 max-sm:rounded-md max-sm:border max-sm:border-border"
+                          triggerClassName="flex-1 rounded-md border-border text-primary sm:px-2"
                           action={deactivateEdition.bind(null, edition.id)}
                         />
                       )}
@@ -132,15 +169,11 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
                           description={activateWarning(edition, editions)}
                           variant="ghost"
                           size="xl"
-                          triggerClassName="text-primary max-sm:min-h-11 max-sm:flex-1 max-sm:rounded-md max-sm:border max-sm:border-border"
+                          triggerClassName="flex-1 rounded-md border-border text-primary sm:px-2"
                           action={activateEdition.bind(null, edition.id)}
                         />
                       )}
                       <EditionFormDialog edition={edition} />
-                      <ScheduleDialog
-                        edition={edition}
-                        triggerClassName="text-primary max-sm:min-h-11 max-sm:flex-1 max-sm:rounded-md max-sm:border max-sm:border-border"
-                      />
                       {!edition.isActive && (
                         <ConfirmAction
                           label="Excluir"
@@ -148,14 +181,26 @@ export function EditionsTable({ editions }: { editions: EditionListItem[] }) {
                           title={`Excluir ${edition.name}?`}
                           description={`${plural(edition.categoryCount, "categoria será excluída", "categorias serão excluídas")}. ${deletedVotesWarning(edition.voteCount)}`}
                           size="xl"
-                          triggerClassName="bg-transparent max-sm:rounded-md max-sm:border max-sm:border-destructive/40 max-sm:min-h-11 max-sm:flex-1 dark:bg-transparent"
+                          triggerClassName="flex-1 rounded-md border-destructive/40 bg-transparent sm:px-2 dark:bg-transparent"
                           action={deleteEdition.bind(null, edition.id)}
                         />
                       )}
                     </div>
+                    {edition.isActive && (
+                      // Rótulos longos quebram linha dentro da largura do bloco.
+                      <div className="flex flex-col *:h-auto *:min-h-11 *:w-full *:py-2 *:whitespace-normal">
+                        {edition.votingStatus === "closed" ? (
+                          <ResultsActions edition={edition} />
+                        ) : (
+                          <VotingDialog key={edition.votingStatus} edition={edition} />
+                        )}
+                      </div>
+                    )}
+                    </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

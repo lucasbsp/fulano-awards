@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { setVotingStatus } from "@/actions/admin/editions";
 import { Field } from "@/components/admin/field";
+import { choiceCard, smallDialog } from "@/components/admin/results-choice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,35 +15,47 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { reopenResultsWarning } from "@/lib/admin-results";
+import type { VotingStatus } from "@/lib/types";
 
 type Choice = "new-deadline" | "no-deadline";
 
-const choiceCard =
-  "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border bg-background px-3.5 py-2 has-checked:border-primary has-checked:bg-primary/10 has-checked:font-bold has-focus-visible:ring-3 has-focus-visible:ring-ring/50";
-
 /**
- * Abre ou reabre a votação. Se o prazo anterior já passou, o servidor pede uma
- * escolha (`deadline_choice_required`) e este botão abre o diálogo.
+ * Reabre a votação encerrada (rascunho usa VotingDialog). Se o prazo anterior já passou, o servidor pede uma
+ * escolha (`deadline_choice_required`) e este botão abre o diálogo. Se reabrir
+ * remove uma publicação dos resultados pendente, o diálogo avisa antes.
  */
 export function OpenVotingButton({
-  editionId,
+  edition,
   label,
   variant,
   className,
 }: {
-  editionId: number;
+  edition: {
+    id: number;
+    votingStatus: VotingStatus;
+    hideResults: boolean;
+    resultsAt: string | null;
+    resultsPublic: boolean;
+    serverNow: string;
+  };
   label: string;
   variant?: React.ComponentProps<typeof Button>["variant"];
   className?: string;
 }) {
   const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<"warning" | "deadline" | null>(null);
+  const editionId = edition.id;
+  const warning = reopenResultsWarning(edition, new Date(edition.serverNow));
 
   function reopen() {
     startTransition(async () => {
       const result = await setVotingStatus(editionId, "open");
-      if (result.ok) return;
-      if (result.error === "deadline_choice_required") setOpen(true);
+      if (result.ok) {
+        setStep(null);
+        return;
+      }
+      if (result.error === "deadline_choice_required") setStep("deadline");
       else toast.error(result.message);
     });
   }
@@ -55,25 +68,61 @@ export function OpenVotingButton({
         size="xl"
         className={className}
         disabled={pending}
-        onClick={reopen}
+        onClick={() => (warning ? setStep("warning") : reopen())}
       >
         {label}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="border-t-4 border-t-primary text-left font-normal">
+      <Dialog open={step !== null} onOpenChange={(open) => !open && setStep(null)}>
+        <DialogContent className={smallDialog}>
+          {step === "warning" && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="pr-10 leading-snug">Reabrir a votação?</DialogTitle>
+                <DialogDescription>{warning}</DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button type="button" variant="outline" size="xl" onClick={() => setStep(null)}>
+                  Cancelar
+                </Button>
+                <Button type="button" size="xl" disabled={pending} onClick={reopen}>
+                  {pending ? "Reabrindo..." : "Reabrir votação"}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
           {/* Montado só com o diálogo aberto: cada abertura começa limpa. */}
-          <DeadlineChoice editionId={editionId} onDone={() => setOpen(false)} />
+          {step === "deadline" && (
+            <DeadlineChoice
+              editionId={editionId}
+              reopening={edition.votingStatus === "closed"}
+              warning={warning}
+              onDone={() => setStep(null)}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </>
   );
 }
 
-function DeadlineChoice({ editionId, onDone }: { editionId: number; onDone: () => void }) {
+/** Prazo vencido ao abrir: novo prazo ou sem prazo (também usado por VotingDialog). */
+export function DeadlineChoice({
+  editionId,
+  reopening,
+  warning,
+  onDone,
+}: {
+  editionId: number;
+  /** Falso: rascunho que nunca abriu. */
+  reopening: boolean;
+  warning: string | null;
+  onDone: () => void;
+}) {
   const [choice, setChoice] = useState<Choice>("new-deadline");
   const [closesAt, setClosesAt] = useState("");
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
+  const verb = reopening ? "Reabrir" : "Abrir";
 
   function confirm() {
     startTransition(async () => {
@@ -83,7 +132,7 @@ function DeadlineChoice({ editionId, onDone }: { editionId: number; onDone: () =
         choice === "new-deadline" ? { reopen: "new-deadline", closesAt } : { reopen: "no-deadline" },
       );
       if (result.ok) {
-        toast.success("Votação reaberta.");
+        toast.success(reopening ? "Votação reaberta." : "Votação aberta.");
         onDone();
         return;
       }
@@ -104,14 +153,15 @@ function DeadlineChoice({ editionId, onDone }: { editionId: number; onDone: () =
       }}
     >
       <DialogHeader>
-        <DialogTitle>Reabrir a votação</DialogTitle>
+        <DialogTitle>{verb} a votação</DialogTitle>
         <DialogDescription>
-          O prazo desta votação já passou. Defina um novo prazo ou reabra sem prazo.
+          O prazo desta votação já passou. Defina um novo prazo ou {reopening ? "reabra" : "abra"} sem prazo.
         </DialogDescription>
       </DialogHeader>
+      {warning && <p className="rounded-lg border border-amber-500/60 p-3">{warning}</p>}
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="sr-only">Prazo da votação reaberta</legend>
+        <legend className="sr-only">Prazo da votação</legend>
         <label className={choiceCard}>
           <input
             type="radio"
@@ -155,7 +205,7 @@ function DeadlineChoice({ editionId, onDone }: { editionId: number; onDone: () =
             }}
             className="size-4 accent-primary"
           />
-          Reabrir sem prazo
+          {verb} sem prazo
         </label>
         {choice === "no-deadline" && (
           <p className="text-xs text-muted-foreground max-sm:text-[0.8125rem]">
@@ -180,7 +230,7 @@ function DeadlineChoice({ editionId, onDone }: { editionId: number; onDone: () =
           Cancelar
         </Button>
         <Button type="submit" size="xl" disabled={pending}>
-          {pending ? "Reabrindo..." : "Reabrir votação"}
+          {pending ? (reopening ? "Reabrindo..." : "Abrindo...") : `${verb} votação`}
         </Button>
       </DialogFooter>
     </form>

@@ -7,14 +7,18 @@ import { categories, editions } from "@/db/schema";
 import { requireAdmin } from "@/lib/dal";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { effectiveStatusSql, serverNowSql } from "@/lib/edition-status";
+import { planSchedule } from "@/lib/results-schedule";
+import { formatBrasilia } from "@/lib/schedule";
 import { deleteStoredImage, resolveImage } from "@/lib/storage";
 import type { ActionResult, FormState } from "@/lib/types";
 import {
-  buildScheduleSchema,
   editionSchema,
   fieldErrorsFrom,
   idSchema,
   reopenSchema,
+  countdownModeSchema,
+  resultsChoiceSchema,
+  scheduleFormSchema,
   textField,
   votingStatusSchema,
 } from "@/lib/validation";
@@ -144,7 +148,13 @@ export async function activateEdition(id: number): Promise<ActionResult<null>> {
     .where(and(eq(editions.isActive, true), ne(editions.id, edition.id)));
   await db
     .update(editions)
-    .set({ isActive: true, votingStatus: "draft", opensAt: null, closesAt: null })
+    .set({
+      isActive: true,
+      votingStatus: "draft", opensAt: null,
+      closesAt: null,
+      hideResults: false,
+      resultsAt: null,
+    })
     .where(eq(editions.id, edition.id));
 
   refresh();
@@ -172,15 +182,24 @@ export async function deactivateEdition(id: number): Promise<ActionResult<null>>
   return { ok: true, data: null };
 }
 
+/** Só a edição ativa tem votação: ativar outra a devolve a rascunho. */
+const inactiveResult = {
+  ok: false,
+  error: "invalid",
+  message: "Ative a edição para mexer na votação dela.",
+} as const;
+
 /** Lê o estado da edição com o relógio do banco (para decidir transições e prazos). */
 async function readScheduleState(id: number) {
   const db = await getDb();
   const [row] = await db
     .select({
       stored: editions.votingStatus,
+      isActive: editions.isActive,
       effective: effectiveStatusSql,
       opensAt: editions.opensAt,
       closesAt: editions.closesAt,
+      resultsAt: editions.resultsAt,
       now: serverNowSql,
     })
     .from(editions)
@@ -189,14 +208,23 @@ async function readScheduleState(id: number) {
 }
 
 /**
- * Muda o status à mão. Fechar limpa o prazo (closes_at); voltar a rascunho
- * limpa o agendamento todo. Reabrir com o prazo já vencido exige a escolha
- * `reopen`: "new-deadline" (com `closesAt`, horário de Brasília) ou "no-deadline".
+ * Muda o status à mão. Fechar limpa o prazo (closes_at) e aplica a escolha de
+ * publicação `results` ({ mode, at? }, `at` em horário de Brasília; padrão
+ * "publish" = públicos na hora; `countdownMode` só é gravado em "schedule"). Reabrir (vindo de "closed") volta ao padrão
+ * "publicar ao encerrar" (limpa results_at e hide_results); abrir um rascunho
+ * mantém o que foi configurado no agendamento; voltar a rascunho limpa tudo.
+ * Reabrir com o prazo já vencido exige a escolha `reopen`: "new-deadline"
+ * (com `closesAt`, horário de Brasília) ou "no-deadline".
  */
 export async function setVotingStatus(
   id: number,
   status: string,
-  options?: { reopen?: string; closesAt?: string },
+  options?: {
+    reopen?: string;
+    closesAt?: string;
+    results?: { mode: string; at?: string };
+    countdownMode?: string;
+  },
 ): Promise<ActionResult<null>> {
   await requireAdmin();
   const parsedId = idSchema.safeParse(id);
@@ -207,6 +235,7 @@ export async function setVotingStatus(
 
   const state = await readScheduleState(parsedId.data);
   if (!state) return notFoundResult;
+  if (!state.isActive) return inactiveResult;
 
   // Uma votação que ainda não abriu não tem o que encerrar.
   if (parsedStatus.data === "closed" && state.effective === "draft") {
@@ -220,12 +249,34 @@ export async function setVotingStatus(
   // Fechar não mexe em opens_at; abrir e rascunho o limpam (já não valem).
   let changes: Partial<typeof editions.$inferInsert> = { votingStatus: parsedStatus.data };
   if (parsedStatus.data === "closed") {
-    changes = { ...changes, closesAt: null };
+    const choice = resultsChoiceSchema.safeParse(options?.results ?? { mode: "publish" });
+    if (!choice.success) {
+      return { ok: false, error: "invalid", message: choice.error.issues[0].message };
+    }
+    const resultsAt = choice.data.mode === "schedule" ? (choice.data.at ?? null) : null;
+    if (resultsAt && resultsAt <= state.now) {
+      return { ok: false, error: "invalid", message: "Informe uma data e hora no futuro." };
+    }
+    const countdown = countdownModeSchema.optional().safeParse(options?.countdownMode);
+    if (!countdown.success) {
+      return { ok: false, error: "invalid", message: countdown.error.issues[0].message };
+    }
+    changes = {
+      ...changes,
+      closesAt: null,
+      hideResults: choice.data.mode !== "publish",
+      resultsAt,
+      // `undefined` é ignorado pelo Drizzle.
+      countdownMode: choice.data.mode === "schedule" ? countdown.data : undefined,
+    };
   } else if (parsedStatus.data === "draft") {
-    changes = { ...changes, opensAt: null, closesAt: null };
+    changes = { ...changes, opensAt: null, closesAt: null, hideResults: false, resultsAt: null };
   } else {
     const expired = state.closesAt !== null && state.closesAt <= state.now;
     changes = { ...changes, opensAt: null };
+    if (state.effective === "closed") {
+      changes = { ...changes, hideResults: false, resultsAt: null };
+    }
     if (expired) {
       const choice = reopenSchema.safeParse(options ?? {});
       if (!choice.success) {
@@ -242,6 +293,10 @@ export async function setVotingStatus(
         ...changes,
         closesAt: choice.data.reopen === "new-deadline" ? (choice.data.closesAt ?? null) : null,
       };
+      // Novo prazo depois da publicação marcada: os resultados seguem ocultos, sem data.
+      if (changes.closesAt && state.resultsAt && changes.closesAt > state.resultsAt) {
+        changes = { ...changes, resultsAt: null };
+      }
     }
   }
 
@@ -258,51 +313,162 @@ export async function setVotingStatus(
 }
 
 /**
- * Salva o agendamento (campos `id`, `opensAt`, `closesAt`, `countdownMode`;
- * datas em horário de Brasília, "AAAA-MM-DDTHH:mm", vazio = sem data). A abertura
- * só vale em rascunho; transições já vencidas são gravadas antes, para o
- * agendamento antigo não reverter o status.
+ * Agendamento da abertura ou do encerramento. `intent`: "schedule-open" (rascunho,
+ * exige `opensAt`), "schedule-close" (aberta, exige `closesAt`, salvo com a
+ * publicação dos resultados agendada: aí vale o conflito "closing-missing") ou
+ * "remove". Demais campos: `id`, `countdownMode`, `resultsMode`
+ * publish|schedule|hidden (vazio = publish), `resultsAt` e, para resolver um
+ * conflito, `resolution`; datas em horário de Brasília, "AAAA-MM-DDTHH:mm",
+ * vazio = sem data. As regras entre as datas estão em planSchedule. Em conflito
+ * (publicação dos resultados sem encerramento, ou antes dele) devolve
+ * `{ conflict }` e NÃO grava nada. Transições já vencidas são gravadas junto, para
+ * o agendamento antigo não reverter o status.
+ *
+ * "remove" ignora as datas enviadas: apaga a abertura e o encerramento (sem
+ * abertura, o prazo de um rascunho ficaria invisível). Uma publicação com data
+ * não vale sem encerramento: os resultados seguem ocultos, sem data.
  */
 export async function saveEditionSchedule(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
   await requireAdmin("/admin");
-  const parsed = buildScheduleSchema().safeParse({
+  const parsed = scheduleFormSchema.safeParse({
     id: textField(formData, "id"),
+    intent: textField(formData, "intent"),
     opensAt: textField(formData, "opensAt"),
     closesAt: textField(formData, "closesAt"),
     countdownMode: textField(formData, "countdownMode"),
+    resultsMode: textField(formData, "resultsMode"),
+    resultsAt: textField(formData, "resultsAt"),
+    resolution: textField(formData, "resolution"),
   });
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
-  const { id, countdownMode } = parsed.data;
-  let { opensAt, closesAt } = parsed.data;
+  const { id, intent, countdownMode, resultsMode, resolution } = parsed.data;
 
   const state = await readScheduleState(id);
   if (!state) return { message: "Edição não encontrada." };
+  if (!state.isActive) return { message: inactiveResult.message };
 
   // Grava o que já aconteceu pelo relógio (ex.: abriu sozinha) antes de mudar as datas.
   const status = state.effective;
-  if (status === "closed" && closesAt) {
-    return { fieldErrors: { closesAt: "Reabra a votação para definir um novo prazo." } };
+  // A tela pode estar velha: o status precisa ser o que o diálogo mostrava.
+  if (status === "closed") return { message: "A votação já foi encerrada." };
+  if (intent === "schedule-open" && status !== "draft") {
+    return { message: "A votação já abriu." };
   }
-  if (status === "draft") {
-    if (opensAt && opensAt <= state.now) {
-      return { fieldErrors: { opensAt: "Informe uma data e hora no futuro." } };
-    }
-  } else {
-    opensAt = null;
+  if (intent === "schedule-close" && status !== "open") {
+    return { message: "A votação não está aberta." };
   }
-  if (status === "closed") closesAt = null;
 
   const db = await getDb();
+  if (intent === "remove") {
+    await db
+      .update(editions)
+      .set({ votingStatus: status, opensAt: null, closesAt: null, resultsAt: null })
+      .where(eq(editions.id, id));
+    refresh();
+    return { ok: true, message: "Agendamento removido." };
+  }
+
+  if (intent === "schedule-open" && !parsed.data.opensAt) {
+    return { fieldErrors: { opensAt: "Informe a data e hora da abertura." } };
+  }
+  if (intent === "schedule-close" && !parsed.data.closesAt && resultsMode !== "schedule") {
+    return { fieldErrors: { closesAt: "Informe a data e hora do encerramento." } };
+  }
+
+  const plan = planSchedule({
+    status,
+    opensAt: parsed.data.opensAt,
+    closesAt: parsed.data.closesAt,
+    resultsMode,
+    resultsAt: parsed.data.resultsAt,
+    now: state.now,
+    resolution,
+  });
+  if ("fieldErrors" in plan) return { fieldErrors: plan.fieldErrors };
+  if ("conflict" in plan) {
+    return {
+      conflict: {
+        kind: plan.conflict,
+        closesAt: plan.closesAt ? formatBrasilia(plan.closesAt) : null,
+        resultsAt: formatBrasilia(plan.resultsAt),
+      },
+    };
+  }
+
   await db
     .update(editions)
-    .set({ votingStatus: status, opensAt, closesAt, countdownMode })
+    .set({
+      votingStatus: status,
+      opensAt: plan.opensAt,
+      closesAt: plan.closesAt,
+      hideResults: plan.hideResults,
+      resultsAt: plan.resultsAt,
+      countdownMode,
+    })
     .where(eq(editions.id, id));
 
   refresh();
   return { ok: true, message: "Agendamento salvo." };
+}
+
+/**
+ * Publicação dos resultados depois do encerramento (só com status efetivo
+ * "closed"): "publish" = públicos agora; "schedule" = públicos em `at` (horário de
+ * Brasília, no futuro); "hidden" = ocultos até o admin publicar. `countdownMode`
+ * (onde a contagem aparece) só é gravado em "schedule"; ausente = não muda.
+ */
+export async function saveResultsPublication(
+  id: number,
+  mode: string,
+  at?: string,
+  countdownMode?: string,
+): Promise<ActionResult<null>> {
+  await requireAdmin();
+  const parsedId = idSchema.safeParse(id);
+  const choice = resultsChoiceSchema.safeParse({ mode, at });
+  const countdown = countdownModeSchema.optional().safeParse(countdownMode);
+  if (!parsedId.success) return { ok: false, error: "invalid", message: "Dados inválidos." };
+  if (!choice.success) {
+    return { ok: false, error: "invalid", message: choice.error.issues[0].message };
+  }
+  if (!countdown.success) {
+    return { ok: false, error: "invalid", message: countdown.error.issues[0].message };
+  }
+
+  const state = await readScheduleState(parsedId.data);
+  if (!state) return notFoundResult;
+  if (!state.isActive) return inactiveResult;
+  if (state.effective !== "closed") {
+    return {
+      ok: false,
+      error: "invalid",
+      message: "Os resultados só podem ser publicados depois do encerramento.",
+    };
+  }
+
+  const resultsAt = choice.data.mode === "schedule" ? (choice.data.at ?? null) : null;
+  if (resultsAt && resultsAt <= state.now) {
+    return { ok: false, error: "invalid", message: "Informe uma data e hora no futuro." };
+  }
+
+  const db = await getDb();
+  // Grava o status que já vale pelo relógio: o prazo vencido e a data de publicação seguem coerentes.
+  await db
+    .update(editions)
+    .set({
+      votingStatus: "closed",
+      hideResults: choice.data.mode !== "publish",
+      resultsAt,
+      // `undefined` é ignorado pelo Drizzle.
+      countdownMode: choice.data.mode === "schedule" ? countdown.data : undefined,
+    })
+    .where(eq(editions.id, parsedId.data));
+
+  refresh();
+  return { ok: true, data: null };
 }
 
 export async function deleteEdition(id: number): Promise<ActionResult<null>> {
