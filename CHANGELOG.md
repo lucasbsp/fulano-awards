@@ -8,6 +8,28 @@ As versões seguem o padrão `MAIOR.MENOR.CORREÇÃO`:
 
 Cada versão é uma tag no GitHub (`v1.0.0`). Para usar uma versão específica: `git clone --branch v1.0.0 https://github.com/lucasbsp/fulano-awards.git`
 
+## 1.3.0 — 20 de dezembro de 2026
+
+Funcionalidade nova, **sem efeito até você usar**: quem atualiza e não muda nada continua com os resultados públicos assim que a votação encerra, como antes. O banco se atualiza sozinho na publicação (a mudança só acrescenta duas colunas e duas regras de consistência), e os dados existentes continuam.
+
+**Publicação dos resultados**
+- Ao encerrar a votação, você escolhe: **publicar os resultados agora**, **agendar a publicação dos resultados** para uma data e hora, ou **manter os resultados ocultos** até publicar. Depois de encerrada, o painel permite publicar, alterar ou ocultar os resultados quando quiser.
+- Enquanto os resultados não são públicos, o visitante não vê a aba "Resultados" nem o link, e a página `/resultados` avisa que ainda não foram divulgados. Só administradores veem os resultados antes, com uma faixa de aviso. Os votos nem são consultados para quem não pode vê-los.
+- Quando a publicação tem data, a página mostra uma contagem regressiva "Os resultados saem em…", no mesmo modo escolhido para a contagem da votação. Com a votação aberta, nada sobre a data dos resultados aparece.
+- Se você agenda a publicação sem agendar o encerramento, ou antes dele, o painel pergunta o que fazer, com a opção de encerrar junto com a publicação dos resultados.
+- Reabrir uma votação remove a publicação agendada e volta ao padrão de publicar ao encerrar.
+
+**Agendamento mais simples no painel**
+- O botão **Agendar** saiu. Para agendar, use **Abrir votação** (rascunho) ou **Encerrar votação** (aberta) e escolha "Agendar" dentro do diálogo. A data é obrigatória, e **Alterar** abre o diálogo de novo para mudar ou remover o agendamento.
+- O painel se atualiza sozinho quando chega um horário marcado, sem precisar recarregar.
+- **Voltar a rascunho** agora pede confirmação.
+
+**Outras melhorias**
+- **Encerrar votação** só aparece e só vale com a votação aberta.
+- Edições inativas aparecem como "Inativa" e não têm votação: para abrir, agendar ou publicar resultados, ative a edição.
+- Tabela de edições com as ações alinhadas e mais espaço entre as informações, no computador e no celular.
+- O título dos resultados não repete mais o ano quando o nome da edição já termina com ele.
+
 ## 1.2.0 — 11 de dezembro de 2026
 
 Funcionalidade nova, **sem efeito até você configurar**: quem atualiza e não envia nada continua com o mesmo ícone de antes. O banco se atualiza sozinho na publicação (a mudança só acrescenta uma coluna), e os dados existentes continuam.
