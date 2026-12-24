@@ -1,20 +1,28 @@
 "use server";
 
-import { and, eq, inArray, max, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, max, ne, or } from "drizzle-orm";
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb, type Db } from "@/db";
-import { categories, categoryGames, games } from "@/db/schema";
+import { categories, categoryGames, gameLinks, games } from "@/db/schema";
 import { requireAdmin } from "@/lib/dal";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { getActiveEdition } from "@/lib/queries";
+import { normalizeText } from "@/lib/search";
 import { parseSteamAppId, steamHeaderUrl } from "@/lib/steam";
 import { fetchSteamApp } from "@/lib/steam-store";
-import { deleteStoredImage, ImageError, saveImage } from "@/lib/storage";
-import type { ActionResult, FormState, SteamLookupDTO } from "@/lib/types";
+import { readStoreLink } from "@/lib/store-lookup";
 import {
-  fieldErrorsFrom,
+  parseStoreLink,
+  STORES,
+  type StoreId,
+  type StoreLink,
+  validateStoreCover,
+} from "@/lib/stores";
+import { deleteStoredImage, ImageError, saveImage } from "@/lib/storage";
+import type { ActionResult, FormState, GameLinkLookupDTO, SteamLookupDTO } from "@/lib/types";
+import {
   gameCategoriesSchema,
   gameSchema,
   idSchema,
@@ -77,20 +85,138 @@ async function syncCategories(
   }
 }
 
+type LinkRow = { index: number; text: string };
+
+/**
+ * Links enviados pelo formulário (`linkUrl` repetido). O índice é a posição da linha
+ * no formulário (linhas vazias contam), para os erros caírem na linha certa.
+ * Sem nenhum `linkUrl`, vale o campo antigo `steamUrl` como linha 0 (UI antiga).
+ */
+function collectLinkRows(formData: FormData): { rows: LinkRow[]; legacy: boolean } {
+  if (formData.has("linkUrl")) {
+    const rows = formData
+      .getAll("linkUrl")
+      .map((value, index) => ({ index, text: typeof value === "string" ? value.trim() : "" }))
+      .filter((row) => row.text !== "");
+    return { rows, legacy: false };
+  }
+  const steam = textField(formData, "steamUrl").trim();
+  return { rows: steam ? [{ index: 0, text: steam }] : [], legacy: true };
+}
+
+/** Endereço que será gravado: o da Steam é sempre o canônico (/app/<id>/). */
+function normalizedUrl(link: StoreLink): string {
+  return link.store === "steam" && link.externalId
+    ? STORES.steam.canonicalUrl!(new URL(link.url), link.externalId)
+    : link.url;
+}
+
+const linkKey = (index: number) => `link-${index}`;
+
+/** Erro de uma linha de link; na UI antiga a linha 0 também aparece em `steamUrl`. */
+function linkErrors(index: number, message: string, legacy: boolean): Record<string, string> {
+  return { [linkKey(index)]: message, ...(legacy && index === 0 ? { steamUrl: message } : {}) };
+}
+
+type ParsedLink = { index: number; link: StoreLink };
+
+/** Jogos que já têm algum destes links (mesma loja e identificador), exceto `exceptGameId`. */
+async function findDuplicateLinks(db: Db, links: ParsedLink[], exceptGameId?: number) {
+  const withId = links.filter((item) => item.link.externalId !== null);
+  if (withId.length === 0) return [];
+  const sameLink = or(
+    ...withId.map((item) =>
+      and(eq(gameLinks.store, item.link.store), eq(gameLinks.externalId, item.link.externalId!)),
+    ),
+  );
+  const rows = await db
+    .select({
+      store: gameLinks.store,
+      externalId: gameLinks.externalId,
+      gameId: games.id,
+      gameName: games.name,
+    })
+    .from(gameLinks)
+    .innerJoin(games, eq(games.id, gameLinks.gameId))
+    .where(exceptGameId ? and(sameLink, ne(gameLinks.gameId, exceptGameId)) : sameLink);
+  return withId.flatMap((item) => {
+    const found = rows.find(
+      (row) => row.store === item.link.store && row.externalId === item.link.externalId,
+    );
+    return found ? [{ index: item.index, name: found.gameName }] : [];
+  });
+}
+
+const duplicateMessage = (name: string) => `Este link já está no jogo "${name}".`;
+
+type PreviousGame = {
+  name: string;
+  description: string | null;
+  imageUrl: string;
+  coverStyle: "wide" | "icon";
+  steamUrl: string | null;
+  steamAppId: number | null;
+};
+
+type StoredLink = { store: StoreId; url: string; externalId: string | null; sortOrder: number };
+
+/**
+ * Desfaz um salvamento que falhou ao gravar os links (não há transação no driver neon-http):
+ * jogo novo é apagado; jogo editado volta aos dados e links anteriores.
+ */
+async function rollbackGame(
+  db: Db,
+  gameId: number,
+  previous: { game: PreviousGame; links: StoredLink[] } | null,
+  uploaded: string | null,
+): Promise<void> {
+  try {
+    if (previous) {
+      await db.update(games).set(previous.game).where(eq(games.id, gameId));
+      await db.delete(gameLinks).where(eq(gameLinks.gameId, gameId));
+      if (previous.links.length > 0) {
+        await db.insert(gameLinks).values(previous.links.map((link) => ({ gameId, ...link })));
+      }
+    } else {
+      await db.delete(games).where(eq(games.id, gameId));
+    }
+  } catch (error) {
+    console.error("Falha ao desfazer o salvamento do jogo:", error);
+  }
+  if (uploaded) await deleteStoredImage(uploaded);
+}
+
 /**
  * Valida e grava o jogo (novo ou existente). Sem checagem de acesso: quem chama
- * é uma action que já passou por `requireAdmin`.
+ * é uma action que já passou por `requireAdmin`. NUNCA acessa a rede: a leitura
+ * das lojas é só uma sugestão feita antes, em `lookupGameLink`.
  */
 async function writeGame(formData: FormData): Promise<FormState> {
+  const { rows, legacy } = collectLinkRows(formData);
   const parsed = gameSchema.safeParse({
     id: textField(formData, "id"),
     name: textField(formData, "name"),
     description: textField(formData, "description"),
-    steamUrl: textField(formData, "steamUrl"),
+    links: rows.map((row) => row.text),
+    primaryLink: textField(formData, "primaryLink"),
+    coverSource: textField(formData, "coverSource") || undefined,
+    coverUrl: textField(formData, "coverUrl"),
+    coverStyle: formData.has("coverStyle") ? textField(formData, "coverStyle") : undefined,
     categoryIds: formData.getAll("categoryIds"),
   });
-  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error) };
-  const { id, name, description, steamUrl } = parsed.data;
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const [field, position] = issue.path;
+      if (field === "links" && typeof position === "number") {
+        Object.assign(errors, { ...linkErrors(rows[position].index, issue.message, legacy), ...errors });
+      } else {
+        errors[String(field ?? "form")] ??= issue.message;
+      }
+    }
+    return { fieldErrors: errors };
+  }
+  const { id, name, description } = parsed.data;
   const categoryIds = [...new Set(parsed.data.categoryIds)];
 
   const edition = await getActiveEdition();
@@ -102,30 +228,85 @@ async function writeGame(formData: FormData): Promise<FormState> {
     return { fieldErrors: { categoryIds: INVALID_CATEGORY } };
   }
 
-  let existing: { imageUrl: string } | undefined;
+  let existing: PreviousGame | undefined;
+  let previousLinks: StoredLink[] = [];
   if (id) {
-    [existing] = await db.select({ imageUrl: games.imageUrl }).from(games).where(eq(games.id, id));
-    if (!existing) return { message: "Jogo não encontrado." };
-  }
-
-  const appId = steamUrl ? parseSteamAppId(steamUrl) : null;
-  if (steamUrl && !appId) return { fieldErrors: { steamUrl: INVALID_STEAM_LINK } };
-  if (appId) {
-    const sameApp = eq(games.steamAppId, appId);
-    const [duplicate] = await db
-      .select({ id: games.id })
+    [existing] = await db
+      .select({
+        name: games.name,
+        description: games.description,
+        imageUrl: games.imageUrl,
+        coverStyle: games.coverStyle,
+        steamUrl: games.steamUrl,
+        steamAppId: games.steamAppId,
+      })
       .from(games)
-      .where(id ? and(sameApp, ne(games.id, id)) : sameApp);
-    if (duplicate) return { fieldErrors: { steamUrl: DUPLICATE_GAME } };
+      .where(eq(games.id, id));
+    if (!existing) return { message: "Jogo não encontrado." };
+    previousLinks = await db
+      .select({
+        store: gameLinks.store,
+        url: gameLinks.url,
+        externalId: gameLinks.externalId,
+        sortOrder: gameLinks.sortOrder,
+      })
+      .from(gameLinks)
+      .where(eq(gameLinks.gameId, id))
+      .orderBy(asc(gameLinks.sortOrder), asc(gameLinks.id));
   }
 
-  // Capa: link da Steam, senão arquivo enviado, senão a atual.
+  // UI antiga: o formulário só conhece a Steam; os outros links do jogo são preservados.
+  const linkRows = [...rows];
+  if (legacy) {
+    for (const previous of previousLinks) {
+      if (previous.store !== "steam") {
+        linkRows.push({ index: linkRows.length + 100, text: previous.url });
+      }
+    }
+  }
+
+  // Cada link: loja e identificador; repetidos no formulário dão erro na segunda linha.
+  const errors: Record<string, string> = {};
+  const links: ParsedLink[] = [];
+  const seen = new Set<string>();
+  for (const row of linkRows) {
+    const result = parseStoreLink(row.text);
+    if (!result.ok) {
+      Object.assign(errors, linkErrors(row.index, result.message, legacy));
+      continue;
+    }
+    result.link.url = normalizedUrl(result.link);
+    const keys = [`url:${result.link.url}`];
+    if (result.link.externalId) keys.push(`id:${result.link.store}:${result.link.externalId}`);
+    if (keys.some((key) => seen.has(key))) {
+      Object.assign(errors, linkErrors(row.index, "Este link está repetido.", legacy));
+      continue;
+    }
+    for (const key of keys) seen.add(key);
+    links.push({ index: row.index, link: result.link });
+  }
+  if (Object.keys(errors).length > 0) return { fieldErrors: errors };
+
+  // O principal vem primeiro; os demais mantêm a ordem do formulário.
+  const primary = links.find((item) => item.index === parsed.data.primaryLink) ?? links[0];
+  const ordered = primary ? [primary, ...links.filter((item) => item !== primary)] : [];
+
+  const duplicates = await findDuplicateLinks(db, ordered, id);
+  if (duplicates.length > 0) {
+    for (const duplicate of duplicates) {
+      Object.assign(errors, linkErrors(duplicate.index, duplicateMessage(duplicate.name), legacy));
+    }
+    return { fieldErrors: errors };
+  }
+
+  // Capa, sem rede: arquivo enviado, capa sugerida pela loja, capa atual, capa da Steam.
+  const steamItem = ordered.find((item) => item.link.store === "steam" && item.link.externalId);
+  const steamAppId = steamItem ? Number(steamItem.link.externalId) : null;
   const cover = formData.get("cover");
-  let imageUrl = existing?.imageUrl;
+  const source = parsed.data.coverSource;
+  let imageUrl: string | undefined;
   let uploaded: string | null = null;
-  if (appId) {
-    imageUrl = (await fetchSteamApp(appId)).headerImage ?? steamHeaderUrl(appId);
-  } else if (cover instanceof File && cover.size > 0) {
+  if (cover instanceof File && cover.size > 0) {
     try {
       uploaded = await saveImage(cover, "covers");
     } catch (error) {
@@ -133,19 +314,29 @@ async function writeGame(formData: FormData): Promise<FormState> {
       return { fieldErrors: { cover: error.message } };
     }
     imageUrl = uploaded;
+  } else if (source === "store") {
+    if (!validateStoreCover(parsed.data.coverUrl)) {
+      return {
+        fieldErrors: { cover: "Essa capa não é de uma loja conhecida. Envie uma imagem." },
+      };
+    }
+    imageUrl = parsed.data.coverUrl;
+  } else if ((source === "keep" || source === undefined) && existing) {
+    // Sem escolha explícita, editar um jogo mantém a capa atual.
+    imageUrl = existing.imageUrl;
+  } else if (steamAppId) {
+    imageUrl = steamHeaderUrl(steamAppId);
   }
-  if (!imageUrl) {
-    return {
-      fieldErrors: { cover: "Envie uma capa ou informe o link da Steam." },
-    };
-  }
+  if (!imageUrl) return { fieldErrors: { cover: "Envie uma capa." } };
 
   const values = {
     name,
     description,
     imageUrl,
-    steamAppId: appId,
-    steamUrl: appId ? `https://store.steampowered.com/app/${appId}/` : null,
+    coverStyle: formData.has("coverStyle") ? parsed.data.coverStyle : (existing?.coverStyle ?? "wide"),
+    // Colunas antigas: o link Steam do jogo (ou nada).
+    steamAppId,
+    steamUrl: steamItem ? steamItem.link.url : null,
   };
 
   let gameId: number;
@@ -159,7 +350,34 @@ async function writeGame(formData: FormData): Promise<FormState> {
   } catch (error) {
     if (uploaded) await deleteStoredImage(uploaded);
     if (!isUniqueViolation(error)) throw error;
-    return { fieldErrors: { steamUrl: DUPLICATE_GAME } };
+    // Outro jogo ainda com este appId nas colunas antigas.
+    return { fieldErrors: linkErrors(steamItem?.index ?? 0, DUPLICATE_GAME, legacy) };
+  }
+
+  try {
+    await db.delete(gameLinks).where(eq(gameLinks.gameId, gameId));
+    if (ordered.length > 0) {
+      await db.insert(gameLinks).values(
+        ordered.map(({ link }, position) => ({
+          gameId,
+          store: link.store,
+          url: link.url,
+          externalId: link.externalId,
+          sortOrder: position,
+        })),
+      );
+    }
+  } catch (error) {
+    await rollbackGame(db, gameId, existing ? { game: existing, links: previousLinks } : null, uploaded);
+    if (!isUniqueViolation(error)) throw error;
+    const raced = await findDuplicateLinks(db, ordered, id);
+    if (raced.length === 0) {
+      return { message: "Não foi possível salvar: um dos links já está em outro jogo." };
+    }
+    for (const duplicate of raced) {
+      Object.assign(errors, linkErrors(duplicate.index, duplicateMessage(duplicate.name), legacy));
+    }
+    return { fieldErrors: errors };
   }
 
   await syncCategories(db, gameId, editionCategoryIds, categoryIds);
@@ -180,7 +398,80 @@ export async function saveGame(_prev: FormState, formData: FormData): Promise<Fo
   redirect("/admin/jogos");
 }
 
-/** Primeira etapa do cadastro rápido: o que se sabe sobre o link, sem gravar nada. */
+/**
+ * Primeira etapa do cadastro rápido, versão para qualquer loja: lê o link e sugere
+ * nome e capa, sem gravar nada. Só devolve erro para link inválido; qualquer falha
+ * da leitura vira um aviso (`notice`) e o preenchimento passa a ser manual.
+ */
+export async function lookupGameLink(
+  url: string,
+  excludeGameId?: number,
+): Promise<ActionResult<GameLinkLookupDTO>> {
+  await requireAdmin("/admin/jogos");
+  const text = z.string().max(500).safeParse(url);
+  const result = parseStoreLink(text.success ? text.data : "x".repeat(501));
+  if (!result.ok) return { ok: false, error: "invalid", message: result.message };
+  const { link } = result;
+  const def = STORES[link.store];
+
+  const base = {
+    store: link.store,
+    storeName: def.name,
+    url: normalizedUrl(link),
+    externalId: link.externalId,
+    automatic: link.automatic,
+    suggestion: null,
+    duplicate: null,
+    sameName: null,
+  } satisfies Omit<GameLinkLookupDTO, "notice">;
+  const staticNotice: GameLinkLookupDTO["notice"] =
+    def.read === "manual" ? "manual_store" : link.notice === "unrecognized" ? "unrecognized" : null;
+
+  const db = await getDb();
+  if (link.externalId) {
+    const sameLink = and(eq(gameLinks.store, link.store), eq(gameLinks.externalId, link.externalId));
+    const [duplicate] = await db
+      .select({ id: games.id, name: games.name })
+      .from(gameLinks)
+      .innerJoin(games, eq(games.id, gameLinks.gameId))
+      .where(excludeGameId ? and(sameLink, ne(gameLinks.gameId, excludeGameId)) : sameLink)
+      .limit(1);
+    // Já cadastrado: não há por que consultar a loja.
+    if (duplicate) return { ok: true, data: { ...base, duplicate, notice: staticNotice } };
+  }
+
+  // Loja manual ou link fora do padrão: nenhum acesso à rede.
+  if (!link.automatic || !link.externalId) {
+    return { ok: true, data: { ...base, notice: staticNotice ?? "unavailable" } };
+  }
+
+  const read = await readStoreLink({ store: link.store, url: link.url, externalId: link.externalId });
+  if (read.status === "unavailable" || read.status === "manual") {
+    return { ok: true, data: { ...base, notice: "unavailable" } };
+  }
+
+  let sameName: GameLinkLookupDTO["sameName"] = null;
+  if (read.name) {
+    const wanted = normalizeText(read.name);
+    const all = await db.select({ id: games.id, name: games.name }).from(games);
+    sameName =
+      all.find((game) => game.id !== excludeGameId && normalizeText(game.name) === wanted) ?? null;
+  }
+
+  return {
+    ok: true,
+    data: {
+      ...base,
+      url: read.finalUrl ?? normalizedUrl(link),
+      externalId: read.externalId ?? link.externalId,
+      suggestion: { name: read.name, coverUrl: read.coverUrl, coverStyle: read.coverStyle },
+      notice: read.status === "partial" ? "partial" : null,
+      sameName,
+    },
+  };
+}
+
+/** Primeira etapa do cadastro rápido (UI antiga, só Steam): o que se sabe sobre o link, sem gravar nada. */
 export async function lookupSteamGame(steamUrl: string): Promise<ActionResult<SteamLookupDTO>> {
   await requireAdmin("/admin/jogos");
   const parsed = z.string().max(500).safeParse(steamUrl);
@@ -207,14 +498,14 @@ export async function lookupSteamGame(steamUrl: string): Promise<ActionResult<St
   };
 }
 
-/** Segunda etapa: cadastra um jogo novo a partir do link da Steam. */
+/** Segunda etapa: cadastra um jogo novo a partir de um link de qualquer loja (capa por sugestão ou envio). */
 export async function quickAddGame(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin("/admin/jogos");
-  // Só cria, e a capa é sempre a da Steam.
+  // Só cria.
   formData.delete("id");
-  formData.delete("cover");
-  if (!parseSteamAppId(textField(formData, "steamUrl"))) {
-    return { fieldErrors: { steamUrl: INVALID_STEAM_LINK } };
+  const { rows, legacy } = collectLinkRows(formData);
+  if (rows.length === 0) {
+    return { fieldErrors: linkErrors(0, "Informe o link da loja.", legacy) };
   }
 
   const result = await writeGame(formData);

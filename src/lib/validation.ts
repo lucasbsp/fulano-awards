@@ -313,7 +313,17 @@ export const gameSchema = z.object({
   id: optionalId,
   name: requiredName,
   description: optionalDescription,
-  steamUrl: z.string().trim().max(500, { error: "Link muito longo." }),
+  /** Links das lojas (linhas vazias já descartadas pela action). */
+  links: z
+    .array(z.string().trim().max(500, { error: "Link muito longo." }))
+    .max(8, { error: "Use no máximo 8 links." }),
+  /** Posição (no formulário) do link principal; valor inválido vira 0. */
+  primaryLink: z.coerce.number().int().min(0).catch(0),
+  /** De onde vem a capa; ausente = envio de arquivo, capa atual ou capa da Steam. */
+  coverSource: z.enum(["store", "upload", "keep"]).optional(),
+  /** Capa sugerida pela loja (só vale com coverSource "store"). */
+  coverUrl: z.string().trim().max(500, { error: "Link da capa muito longo." }),
+  coverStyle: z.enum(["wide", "icon"]).catch("wide"),
   /** Opcional: um jogo pode ficar sem categoria. */
   categoryIds: z.array(idSchema),
 });
