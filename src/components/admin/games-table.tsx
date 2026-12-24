@@ -1,7 +1,7 @@
 "use client";
 
 import { PencilIcon, Trash2Icon } from "lucide-react";
-import Image from "next/image";
+import { GameCover } from "@/components/game-cover";
 import Link from "next/link";
 import { useState } from "react";
 import { deleteGame } from "@/actions/admin/games";
@@ -99,12 +99,12 @@ export function GamesTable({ games, options }: Props) {
                     className="py-2.5 pr-3 max-sm:block max-sm:py-0 max-sm:pr-0"
                   >
                     <div className="flex items-center gap-3">
-                      <Image
+                      <GameCover
                         src={game.imageUrl}
                         alt=""
-                        width={86}
-                        height={40}
-                        className="h-10 w-21.5 shrink-0 rounded-md bg-muted object-cover"
+                        coverStyle={game.coverStyle}
+                        size="sm"
+                        className="h-10 w-21.5 shrink-0 rounded-md"
                       />
                       <div className="max-sm:flex max-sm:h-10 max-sm:min-w-0 max-sm:flex-col max-sm:justify-center">
                         <span className="font-bold max-sm:text-[0.9375rem] max-sm:leading-5">

@@ -59,7 +59,7 @@ const edition = {
 const closedEdition = { ...edition, votingStatus: "closed" as const };
 // 01/12/2026 15:30 UTC = 12:30 em Brasília
 const at = new Date("2026-12-01T15:30:00Z");
-const row = { imageUrl: "", isWinner: false };
+const row = { imageUrl: "", coverStyle: "wide" as const, isWinner: false };
 const categories = [
   {
     categoryId: 1,

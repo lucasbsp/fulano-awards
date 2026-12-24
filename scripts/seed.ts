@@ -1,6 +1,6 @@
 import "./load-env";
 import { closeDb, getDb } from "../src/db";
-import { categories, categoryGames, editions, games } from "../src/db/schema";
+import { categories, categoryGames, editions, gameLinks, games } from "../src/db/schema";
 import { mockCatalog } from "../src/lib/mock-catalog";
 import { parseSteamAppId } from "../src/lib/steam";
 
@@ -41,16 +41,29 @@ async function seed() {
     for (const [nomineeIndex, nominee] of category.nominees.entries()) {
       let gameId = gameIds.get(nominee.id);
       if (gameId === undefined) {
+        const steamUrl = nominee.link?.store === "steam" ? nominee.link.url : null;
+        const appId = steamUrl ? parseSteamAppId(steamUrl) : null;
         const [game] = await db
           .insert(games)
           .values({
             name: nominee.name,
             description: nominee.description,
             imageUrl: nominee.imageUrl,
-            steamUrl: nominee.steamUrl,
-            steamAppId: nominee.steamUrl ? parseSteamAppId(nominee.steamUrl) : null,
+            coverStyle: nominee.coverStyle,
+            steamUrl: steamUrl,
+            steamAppId: appId,
           })
           .returning({ id: games.id });
+        // Link Steam como principal (as colunas antigas steam_* seguem preenchidas).
+        if (appId !== null) {
+          await db.insert(gameLinks).values({
+            gameId: game.id,
+            store: "steam",
+            url: `https://store.steampowered.com/app/${appId}/`,
+            externalId: String(appId),
+            sortOrder: 0,
+          });
+        }
         gameId = game.id;
         gameIds.set(nominee.id, gameId);
       }

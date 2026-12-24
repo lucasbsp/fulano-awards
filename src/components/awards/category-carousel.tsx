@@ -4,6 +4,7 @@ import { CheckIcon } from "lucide-react";
 import Image from "next/image";
 import { CategoryArt } from "@/components/awards/category-art";
 import { carouselArrowClass } from "@/components/awards/theme";
+import { GameCover } from "@/components/game-cover";
 import {
   Carousel,
   CarouselContent,
@@ -85,14 +86,16 @@ export function CategoryCarousel({ categories, voted, skipped, onSelect }: Props
                         covers.length === 3 && index === 2 && "col-span-2",
                       )}
                     >
-                      <Image
+                      <GameCover
                         src={game.imageUrl}
                         alt=""
-                        fill
+                        coverStyle={game.coverStyle}
+                        size="sm"
                         sizes="160px"
                         // Os primeiros itens aparecem logo na primeira tela.
                         loading={position < 4 ? "eager" : "lazy"}
-                        className={cn("object-cover", imageClass)}
+                        className="absolute inset-0 size-full aspect-auto"
+                        imgClassName={imageClass}
                       />
                     </span>
                   ))}

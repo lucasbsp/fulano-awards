@@ -10,7 +10,8 @@ function nominee(id: number, appId: number, name: string, description: string): 
     name,
     description,
     imageUrl: steamHeaderUrl(appId),
-    steamUrl: `https://store.steampowered.com/app/${appId}/`,
+    coverStyle: "wide",
+    link: { url: `https://store.steampowered.com/app/${appId}/`, store: "steam" },
   };
 }
 

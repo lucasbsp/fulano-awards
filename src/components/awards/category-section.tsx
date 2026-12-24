@@ -2,6 +2,7 @@ import { CheckIcon, ChevronDownIcon, SkipForwardIcon } from "lucide-react";
 import Image from "next/image";
 import { useId } from "react";
 import { CategoryArt } from "@/components/awards/category-art";
+import { GameCover } from "@/components/game-cover";
 import { NomineeList } from "@/components/awards/nominee-carousel";
 import {
   categoryBandStyle,
@@ -102,7 +103,7 @@ export function CategorySection({
   const titleId = `titulo-${category.id}`;
   const total = category.nominees.length;
   // Depois do voto vale a capa do jogo; antes, a imagem própria, se houver.
-  const thumbUrl = votedGame?.imageUrl ?? category.imageUrl;
+  const thumbUrl = votedGame?.imageUrl || category.imageUrl;
   // Pulada e fechada: a miniatura fica apagada; aberta, a cor volta.
   const dimmed = skipped && !open;
   const imageClass = cn(thumbClass, dimmed && "grayscale");
@@ -209,7 +210,17 @@ export function CategorySection({
                     : "border-[3px] border-black/55",
               )}
             >
-              {thumbUrl ? (
+              {votedGame?.imageUrl ? (
+                <GameCover
+                  src={votedGame.imageUrl}
+                  alt=""
+                  coverStyle={votedGame.coverStyle}
+                  size="sm"
+                  sizes="330px"
+                  className="absolute inset-0 size-full aspect-auto"
+                  imgClassName={imageClass}
+                />
+              ) : thumbUrl ? (
                 <Image
                   src={thumbUrl}
                   alt=""

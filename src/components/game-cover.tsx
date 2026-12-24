@@ -33,7 +33,8 @@ export function GameCover({
   // A falha vale para o `src` em que ocorreu; trocar o `src` tenta de novo.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  if (failedSrc === src) {
+  // Sem endereço seguro (ou com falha ao carregar), mostra o espaço reservado.
+  if (!src || failedSrc === src) {
     return (
       <div
         role="img"

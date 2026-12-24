@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/db";
 import {
@@ -8,6 +8,7 @@ import {
   categories,
   categoryGames,
   editions,
+  gameLinks,
   games,
   privacySettings,
   siteSettings,
@@ -25,6 +26,7 @@ import { effectiveStatusSql, resultsPublicSql, serverNowSql } from "@/lib/editio
 import { isUndefinedTable } from "@/lib/db-errors";
 import { safeImageSrc } from "@/lib/image-input";
 import { DEFAULT_SITE_NAME } from "@/lib/site";
+import type { StoreId } from "@/lib/stores";
 import type {
   AboutLinkDTO,
   AboutSettingsDTO,
@@ -63,7 +65,7 @@ export type GameListItem = {
   id: number;
   name: string;
   imageUrl: string;
-  steamUrl: string | null;
+  coverStyle: "wide" | "icon";
   /** Categorias da edição ativa, com os votos que o jogo tem em cada uma. */
   categories: { id: number; name: string; voteCount: number }[];
   /** Votos em todas as edições: é o que a exclusão do jogo apaga. */
@@ -74,8 +76,12 @@ export type GameDetail = {
   id: number;
   name: string;
   description: string | null;
+  /** Link Steam (derivado de `links`); compatibilidade com o formulário atual. */
   steamUrl: string | null;
   imageUrl: string;
+  coverStyle: "wide" | "icon";
+  /** Todos os links do jogo, o principal primeiro. */
+  links: { store: StoreId; url: string }[];
   /** Categorias da edição ativa. */
   categoryIds: number[];
   votesByCategory: Record<number, number>;
@@ -336,7 +342,7 @@ export async function getActiveCatalog(): Promise<CatalogDTO> {
   if (edition.votingStatus === "draft") return { edition, categories: [] };
 
   const db = await getDb();
-  const [categoryRows, nomineeRows] = await Promise.all([
+  const [categoryRows, nomineeRows, linkRows] = await Promise.all([
     db
       .select({
         id: categories.id,
@@ -357,6 +363,7 @@ export async function getActiveCatalog(): Promise<CatalogDTO> {
         id: games.id,
         name: games.name,
         imageUrl: games.imageUrl,
+        coverStyle: games.coverStyle,
         steamUrl: games.steamUrl,
         description: games.description,
       })
@@ -365,10 +372,44 @@ export async function getActiveCatalog(): Promise<CatalogDTO> {
       .innerJoin(games, eq(games.id, categoryGames.gameId))
       .where(eq(categories.editionId, edition.id))
       .orderBy(asc(categoryGames.sortOrder), asc(games.name)),
+    // Uma consulta só para os links dos jogos da edição (o primeiro de cada jogo é o principal).
+    db
+      .select({ gameId: gameLinks.gameId, store: gameLinks.store, url: gameLinks.url })
+      .from(gameLinks)
+      .where(
+        inArray(
+          gameLinks.gameId,
+          db
+            .select({ id: categoryGames.gameId })
+            .from(categoryGames)
+            .innerJoin(categories, eq(categories.id, categoryGames.categoryId))
+            .where(eq(categories.editionId, edition.id)),
+        ),
+      )
+      .orderBy(asc(gameLinks.gameId), asc(gameLinks.sortOrder), asc(gameLinks.id)),
   ]);
 
+  // O principal é o de menor sort_order; se o endereço gravado não for https seguro, o jogo fica sem link.
+  const primaryLinkBy = new Map<number, { url: string; store: StoreId } | null>();
+  for (const row of linkRows) {
+    if (primaryLinkBy.has(row.gameId)) continue;
+    const url = safeHttpsUrl(row.url);
+    primaryLinkBy.set(row.gameId, url ? { url, store: row.store } : null);
+  }
+
   const nomineesBy = new Map<number, NomineeDTO[]>();
-  for (const { categoryId, ...nominee } of nomineeRows) {
+  for (const { categoryId, steamUrl, ...row } of nomineeRows) {
+    // Rede de segurança: sem linhas em game_links, o steam_url antigo vale como link Steam.
+    const steamFallback = steamUrl ? safeHttpsUrl(steamUrl) : null;
+    const nominee: NomineeDTO = {
+      ...row,
+      imageUrl: safeImageSrc(row.imageUrl) ?? "",
+      link: primaryLinkBy.has(row.id)
+        ? (primaryLinkBy.get(row.id) ?? null)
+        : steamFallback
+          ? { url: steamFallback, store: "steam" }
+          : null,
+    };
     const list = nomineesBy.get(categoryId);
     if (list) list.push(nominee);
     else nomineesBy.set(categoryId, [nominee]);
@@ -469,6 +510,7 @@ async function loadCategories(editionId: number) {
         id: games.id,
         name: games.name,
         imageUrl: games.imageUrl,
+        coverStyle: games.coverStyle,
       })
       .from(categoryGames)
       .innerJoin(categories, eq(categories.id, categoryGames.categoryId))
@@ -497,7 +539,8 @@ async function loadCategories(editionId: number) {
       .map((row) => ({
         id: row.id,
         name: row.name,
-        imageUrl: row.imageUrl,
+        imageUrl: safeImageSrc(row.imageUrl) ?? "",
+        coverStyle: row.coverStyle,
         voteCount: votesBy.get(`${category.id}:${row.id}`) ?? 0,
       }));
     return {
@@ -531,7 +574,7 @@ export async function listGames(): Promise<GameListItem[]> {
         id: games.id,
         name: games.name,
         imageUrl: games.imageUrl,
-        steamUrl: games.steamUrl,
+        coverStyle: games.coverStyle,
       })
       .from(games)
       .orderBy(asc(games.name)),
@@ -565,6 +608,7 @@ export async function listGames(): Promise<GameListItem[]> {
 
   return gameRows.map((game) => ({
     ...game,
+    imageUrl: safeImageSrc(game.imageUrl) ?? "",
     categories: linkRows
       .filter((link) => link.gameId === game.id)
       .map(({ id, name }) => ({
@@ -586,13 +630,14 @@ export async function getGame(id: number): Promise<GameDetail | null> {
       description: games.description,
       steamUrl: games.steamUrl,
       imageUrl: games.imageUrl,
+      coverStyle: games.coverStyle,
     })
     .from(games)
     .where(eq(games.id, id))
     .limit(1);
   if (!game) return null;
 
-  const [links, voteRows] = await Promise.all([
+  const [links, voteRows, storeLinks] = await Promise.all([
     db
       .select({ categoryId: categoryGames.categoryId })
       .from(categoryGames)
@@ -605,10 +650,22 @@ export async function getGame(id: number): Promise<GameDetail | null> {
       .from(votes)
       .where(eq(votes.gameId, id))
       .groupBy(votes.categoryId),
+    db
+      .select({ store: gameLinks.store, url: gameLinks.url })
+      .from(gameLinks)
+      .where(eq(gameLinks.gameId, id))
+      .orderBy(asc(gameLinks.sortOrder), asc(gameLinks.id)),
   ]);
+
+  // Rede de segurança: sem linhas em game_links, o steam_url antigo vale como link Steam.
+  const gameLinksList: { store: StoreId; url: string }[] =
+    storeLinks.length === 0 && game.steamUrl ? [{ store: "steam", url: game.steamUrl }] : storeLinks;
+  const steamLink = gameLinksList.find((link) => link.store === "steam");
 
   return {
     ...game,
+    steamUrl: steamLink?.url ?? null,
+    links: gameLinksList,
     categoryIds: links.map((link) => link.categoryId),
     votesByCategory: Object.fromEntries(
       voteRows.map((row) => [row.categoryId, row.total]),
@@ -685,6 +742,7 @@ async function buildResults(edition: EditionInfo): Promise<ResultsData> {
             gameId: nominee.id,
             name: nominee.name,
             imageUrl: nominee.imageUrl,
+            coverStyle: nominee.coverStyle,
             votes: nominee.voteCount,
             percent: total > 0 ? (nominee.voteCount / total) * 100 : 0,
             isWinner: top > 0 && nominee.voteCount === top,

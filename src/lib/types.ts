@@ -1,10 +1,15 @@
+import type { StoreId } from "@/lib/stores";
+
 export type VotingStatus = "draft" | "open" | "closed";
 
 export type NomineeDTO = {
   id: number;
   name: string;
   imageUrl: string;
-  steamUrl: string | null;
+  /** "wide" (capa larga) ou "icon" (ícone quadrado de app). */
+  coverStyle: "wide" | "icon";
+  /** Link principal do jogo (o do botão do cartão); `null` = nenhum. */
+  link: { url: string; store: StoreId } | null;
   description: string | null;
 };
 
@@ -108,6 +113,7 @@ export type ResultRowDTO = {
   gameId: number;
   name: string;
   imageUrl: string;
+  coverStyle: "wide" | "icon";
   votes: number;
   percent: number;
   isWinner: boolean;
@@ -145,6 +151,23 @@ export type FormState = {
   message?: string;
   fieldErrors?: Record<string, string>;
   conflict?: ScheduleConflict;
+};
+
+/** Leitura de um link de loja no cadastro de jogos. Falha da loja nunca é erro: vira `notice`. */
+export type GameLinkLookupDTO = {
+  store: StoreId;
+  storeName: string;
+  /** Link normalizado (o que será gravado). */
+  url: string;
+  externalId: string | null;
+  /** Há leitura automática para este link. */
+  automatic: boolean;
+  suggestion: { name: string | null; coverUrl: string | null; coverStyle: "wide" | "icon" } | null;
+  notice: null | "manual_store" | "unrecognized" | "unavailable" | "partial";
+  /** Mesmo link (loja + identificador) em outro jogo: bloqueia o salvamento. */
+  duplicate: { id: number; name: string } | null;
+  /** Outro jogo com o mesmo nome: só um aviso. */
+  sameName: { id: number; name: string } | null;
 };
 
 /** Resultado da busca de um link no cadastro rápido de jogo. */

@@ -1,7 +1,8 @@
 import { CheckIcon, ExternalLinkIcon, XIcon } from "lucide-react";
-import Image from "next/image";
 import { useState } from "react";
+import { GameCover } from "@/components/game-cover";
 import { Button } from "@/components/ui/button";
+import { storeLinkText } from "@/lib/stores";
 import type { NomineeDTO, VotingStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,7 @@ export function GameCard({
   // só vale depois que um deles sair.
   const [justVoted, setJustVoted] = useState(false);
   const release = () => setJustVoted(false);
+  const linkText = game.link ? storeLinkText(game.link.store, game.name) : null;
 
   return (
     <article
@@ -43,26 +45,24 @@ export function GameCard({
         voted ? "border-primary" : "border-black/60 hover:border-white/40",
       )}
     >
-      <Image
+      <GameCover
         src={game.imageUrl}
         alt={`Capa de ${game.name}`}
-        width={460}
-        height={215}
-        className="aspect-[460/215] w-full bg-muted object-cover"
+        coverStyle={game.coverStyle}
       />
       <div className="flex flex-1 flex-col gap-2 p-3">
         <div className="flex items-start justify-between gap-2">
           <h3 className="min-w-0 flex-1 text-base font-bold break-words text-white">
             {game.name}
           </h3>
-          {game.steamUrl && (
+          {game.link && linkText && (
             // Área de toque de 44 px; as margens negativas mantêm a altura da linha.
             <a
-              href={game.steamUrl}
+              href={game.link.url}
               target="_blank"
               rel="noopener noreferrer"
-              title="Ver na Steam"
-              aria-label={`Ver ${game.name} na Steam (abre em outra aba)`}
+              title={linkText.title}
+              aria-label={linkText.ariaLabel}
               className="group/steam -my-2.5 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-white/85 outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <span className="flex size-[34px] items-center justify-center rounded-full border border-white/30 transition-colors group-hover/steam:border-white/60">

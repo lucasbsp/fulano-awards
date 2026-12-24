@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { GameCover } from "@/components/game-cover";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatPercent } from "@/lib/csv";
@@ -25,12 +25,12 @@ export function CategoryResults({ category }: { category: CategoryResultDTO }) {
         <ol className="flex flex-col gap-3">
           {category.rows.map((row) => (
             <li key={row.gameId} className="flex items-center gap-3">
-              <Image
+              <GameCover
                 src={row.imageUrl}
                 alt=""
-                width={92}
-                height={43}
-                className="aspect-[460/215] rounded-md bg-muted object-cover"
+                coverStyle={row.coverStyle}
+                size="sm"
+                className="w-[92px] rounded-md"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
