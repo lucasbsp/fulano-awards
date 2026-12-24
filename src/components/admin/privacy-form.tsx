@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { resetPrivacyText, savePrivacy } from "@/actions/admin/privacy";
 import { ConfirmAction } from "@/components/admin/confirm-action";
 import { Field, FieldError } from "@/components/admin/field";
+import { toastFormError, useClearableErrors } from "@/components/admin/form-errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,12 +33,14 @@ function Fields({ settings }: Props) {
         // Mostra como ficou gravado, mesmo quando o valor no banco não mudou.
         setContactEmail(String(formData.get("contactEmail")).trim().toLowerCase());
         setBody(normalizePrivacyText(String(formData.get("body"))) || DEFAULT_PRIVACY_TEXT);
+      } else {
+        toastFormError(result);
       }
       return result;
     },
     {},
   );
-  const errors = state.fieldErrors ?? {};
+  const { errors, clear } = useClearableErrors(state);
 
   return (
     <section aria-label="Opções" className="min-w-0 rounded-xl bg-card p-4 sm:p-6">
@@ -63,7 +66,10 @@ function Fields({ settings }: Props) {
             name="contactEmail"
             type="email"
             value={contactEmail}
-            onChange={(event) => setContactEmail(event.target.value)}
+            onChange={(event) => {
+              setContactEmail(event.target.value);
+              clear("contactEmail");
+            }}
             placeholder="contato@exemplo.com"
             maxLength={254}
             aria-invalid={errors.contactEmail ? true : undefined}
@@ -81,7 +87,10 @@ function Fields({ settings }: Props) {
             id="privacy-body"
             name="body"
             value={body}
-            onChange={(event) => setBody(event.target.value)}
+            onChange={(event) => {
+              setBody(event.target.value);
+              clear("body");
+            }}
             maxLength={MAX_PRIVACY_TEXT_LENGTH}
             aria-invalid={errors.body ? true : undefined}
             className="max-h-[70vh] min-h-96"

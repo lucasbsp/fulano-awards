@@ -8,6 +8,7 @@ import { resetIdentity, saveIdentity } from "@/actions/admin/identity";
 import { ColorField } from "@/components/admin/color-field";
 import { ConfirmAction } from "@/components/admin/confirm-action";
 import { Field, FieldError } from "@/components/admin/field";
+import { toastFormError, useClearableErrors } from "@/components/admin/form-errors";
 import {
   IdentityPreview,
   type PreviewDevice,
@@ -76,11 +77,12 @@ function Fields({
     async (prev: FormState, formData: FormData) => {
       const result = await saveIdentity(prev, formData);
       if (result.ok) toast.success(result.message ?? "Salvo.");
+      else toastFormError(result);
       return result;
     },
     {},
   );
-  const errors = state.fieldErrors ?? {};
+  const { errors, clear } = useClearableErrors(state);
 
   return (
     <div className="flex flex-wrap items-start gap-6">
@@ -115,7 +117,10 @@ function Fields({
               id="site-name"
               name="siteName"
               value={siteName}
-              onChange={(event) => setSiteName(event.target.value)}
+              onChange={(event) => {
+                setSiteName(event.target.value);
+                clear("siteName");
+              }}
               placeholder={DEFAULT_SITE_NAME}
               maxLength={MAX_SITE_NAME_LENGTH}
               className="h-11"
@@ -129,7 +134,10 @@ function Fields({
             value={settings.primaryColor}
             defaultColor={DEFAULT_PRIMARY_COLOR}
             error={errors.primaryColor}
-            onValueChange={setPrimaryColor}
+            onValueChange={(value) => {
+              setPrimaryColor(value);
+              clear("primaryColor");
+            }}
           />
 
           <ImageField
@@ -140,7 +148,10 @@ function Fields({
             recommendation="Fundo transparente. Substitui o título no cabeçalho."
             previewClassName="h-10 w-auto max-w-50 object-contain"
             error={errors.logo}
-            onPreviewChange={setLogoUrl}
+            onPreviewChange={(url) => {
+              setLogoUrl(url);
+              clear("logo");
+            }}
           />
 
           <ImageField
@@ -153,6 +164,7 @@ function Fields({
             recommendation="Imagem quadrada, de preferência PNG (ICO também serve), de pelo menos 64×64 px. Aparece na aba do navegador. Os navegadores guardam o ícone em cache, então a troca pode demorar a aparecer."
             previewClassName="size-8 object-contain"
             error={errors.favicon}
+            onPreviewChange={() => clear("favicon")}
           />
 
           <p className="text-muted-foreground max-sm:mt-4 max-sm:border-t max-sm:pt-4 max-sm:text-[0.8125rem] max-sm:leading-relaxed">

@@ -44,7 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SiteFooter />
           </HideOnAdmin>
         </Suspense>
-        <Toaster theme="dark" />
+        <Toaster theme="dark" position="bottom-center" />
       </body>
     </html>
   );
