@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm";
 import type { StoredAboutLink, StoredAboutWork } from "../lib/about";
+import type { StoreId } from "../lib/stores";
 import {
   boolean,
   check,
   foreignKey,
+  index,
   integer,
   jsonb,
   pgEnum,
@@ -196,16 +198,69 @@ export const categories = pgTable(
   (t) => [unique("categories_edition_slug_unique").on(t.editionId, t.slug)],
 );
 
-export const games = pgTable("games", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  name: text("name").notNull(),
-  description: text("description"),
-  steamUrl: text("steam_url"),
-  steamAppId: integer("steam_app_id").unique(),
-  imageUrl: text("image_url").notNull(),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const games = pgTable(
+  "games",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    description: text("description"),
+    /** Colunas antigas, mantidas em sincronia com o link Steam (ver game_links). */
+    steamUrl: text("steam_url"),
+    steamAppId: integer("steam_app_id").unique(),
+    imageUrl: text("image_url").notNull(),
+    /** Formato da capa: "wide" (banner) ou "icon" (ícone quadrado de apps). */
+    coverStyle: text("cover_style").$type<"wide" | "icon">().notNull().default("wide"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("games_cover_style", sql`${t.coverStyle} in ('wide', 'icon')`)],
+);
+
+/**
+ * Lojas aceitas em game_links.store. Escrita à mão (sem importar stores.ts em tempo de execução,
+ * porque o drizzle-kit e o seed rodam fora do Next); um teste garante que é igual a STORE_IDS.
+ */
+export const GAME_LINK_STORES = [
+  "steam",
+  "gog",
+  "nintendo",
+  "google_play",
+  "app_store",
+  "epic",
+  "itch",
+  "playstation",
+  "xbox",
+  "other",
+] as const satisfies readonly StoreId[];
+
+/** Links de lojas de um jogo. sort_order 0 = link principal (o do botão do cartão). */
+export const gameLinks = pgTable(
+  "game_links",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    store: text("store").$type<StoreId>().notNull(),
+    /** Link normalizado/final (sempre https). */
+    url: text("url").notNull(),
+    /** Steam = appId; App Store = trackId; Google Play = pacote; GOG/Nintendo = slug. Manuais = nulo. */
+    externalId: text("external_id"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      "game_links_store",
+      sql`${t.store} in (${sql.raw(GAME_LINK_STORES.map((id) => `'${id}'`).join(", "))})`,
+    ),
+    check("game_links_url_https", sql`${t.url} like 'https://%'`),
+    // NULLs são distintos: links manuais (sem identificador) não colidem.
+    unique("game_links_store_external_unique").on(t.store, t.externalId),
+    unique("game_links_game_url_unique").on(t.gameId, t.url),
+    index("game_links_game_order_idx").on(t.gameId, t.sortOrder),
+  ],
+);
 
 export const categoryGames = pgTable(
   "category_games",

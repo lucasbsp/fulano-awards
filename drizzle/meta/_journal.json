@@ -71,6 +71,13 @@
       "when": 1797738151017,
       "tag": "0009_publicacao_resultados",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798113750267,
+      "tag": "0010_lojas_dos_jogos",
+      "breakpoints": true
     }
   ]
 }
