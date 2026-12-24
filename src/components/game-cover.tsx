@@ -1,0 +1,96 @@
+"use client";
+
+import { ImageOffIcon } from "lucide-react";
+import Image from "next/image";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+
+type Props = {
+  src: string;
+  alt: string;
+  /** "wide": capa larga; "icon": ícone quadrado sobre o próprio ícone desfocado. */
+  coverStyle?: "wide" | "icon";
+  /** "sm" suaviza menos o fundo desfocado (miniaturas). */
+  size?: "md" | "sm";
+  sizes?: string;
+  loading?: "lazy" | "eager";
+  /** Classes do contêiner. */
+  className?: string;
+  /** Classes da imagem (nas duas camadas, no modo "icon"). */
+  imgClassName?: string;
+};
+
+export function GameCover({
+  src,
+  alt,
+  coverStyle = "wide",
+  size = "md",
+  sizes,
+  loading,
+  className,
+  imgClassName,
+}: Props) {
+  // A falha vale para o `src` em que ocorreu; trocar o `src` tenta de novo.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  if (failedSrc === src) {
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className={cn(
+          "flex aspect-[460/215] w-full items-center justify-center bg-muted text-muted-foreground",
+          className,
+        )}
+      >
+        <ImageOffIcon aria-hidden className="size-1/4 max-h-10 max-w-10 opacity-60" />
+      </div>
+    );
+  }
+
+  if (coverStyle === "wide") {
+    return (
+      <Image
+        src={src}
+        alt={alt}
+        width={460}
+        height={215}
+        sizes={sizes}
+        loading={loading}
+        onError={() => setFailedSrc(src)}
+        className={cn("aspect-[460/215] w-full bg-muted object-cover", className, imgClassName)}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={cn("relative aspect-[460/215] w-full overflow-hidden bg-muted", className)}
+    >
+      <Image
+        src={src}
+        alt=""
+        aria-hidden
+        fill
+        sizes={sizes}
+        loading={loading}
+        className={cn(
+          "scale-125 object-cover brightness-75",
+          size === "sm" ? "blur-[6px]" : "blur-xl",
+          imgClassName,
+        )}
+      />
+      <div className="absolute inset-y-[11%] left-1/2 aspect-square -translate-x-1/2">
+        <Image
+          src={src}
+          alt={alt}
+          fill
+          sizes={sizes}
+          loading={loading}
+          onError={() => setFailedSrc(src)}
+          className={cn("rounded-[18%] object-contain shadow-lg", imgClassName)}
+        />
+      </div>
+    </div>
+  );
+}
