@@ -34,9 +34,11 @@ Vai criar quatro coisas gratuitas:
 
 ## Passo 2: criar o banco de dados (Neon)
 
+> **Sobre o nome `fulano-awards`:** nos passos a seguir ele é só uma sugestão de nome para os seus projetos. Você pode usar outro, desde que confira o mesmo nome quando o guia pedir para marcar ou selecionar o projeto.
+
 1. Crie uma conta em <https://neon.com>.
 2. Crie um projeto:
-   - **Project name:** `fulano-awards`
+   - **Project name:** `fulano-awards` (ou outro nome de sua preferência)
    - **Region:** São Paulo (`AWS South America East 1`), ou a mais perto de você
    - **Postgres database:** ligado
    - **Better Auth:** **desligado**. O site já tem o próprio login.
@@ -80,7 +82,7 @@ Espere alguns minutos.
 
 Agora:
 
-7. Na página do projeto, em **Domains**, copie o endereço curto do site, parecido com `https://fulano-awards.vercel.app`. Anote como **endereço do site**.
+7. Na página do projeto, em **Domains**, copie o endereço curto do site, parecido com `https://fulano-awards.vercel.app` (se o nome já estiver em uso, a Vercel acrescenta um sufixo; use o endereço que aparecer para você). Anote como **endereço do site**.
 8. Abra **Settings** → **Functions** → **Function Region** e troque a região para **São Paulo (gru1)**, ou a mais perto do seu banco:
    1. **desmarque a região que já vem selecionada**;
    2. marque a nova;
