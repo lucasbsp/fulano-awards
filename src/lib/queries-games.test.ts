@@ -106,14 +106,14 @@ describe("listGames e getGame", () => {
     expect(list.find((game) => game.name === "ImagemRuim")?.imageUrl).toBe("");
   });
 
-  it("getGame devolve os links em ordem, coverStyle e steamUrl derivado", async () => {
+  it("getGame devolve os links em ordem e coverStyle, sem steamUrl", async () => {
     const multi = await getGame(ids.Multi);
     expect(multi?.links.map((link) => link.store)).toEqual(["epic", "gog"]);
     expect(multi?.coverStyle).toBe("icon");
-    expect(multi?.steamUrl).toBeNull();
+    expect(multi).not.toHaveProperty("steamUrl");
 
     const antigo = await getGame(ids.Antigo);
     expect(antigo?.links).toEqual([{ store: "steam", url: "https://store.steampowered.com/app/620/" }]);
-    expect(antigo?.steamUrl).toBe("https://store.steampowered.com/app/620/");
+    expect(antigo).not.toHaveProperty("steamUrl");
   });
 });

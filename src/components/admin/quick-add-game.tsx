@@ -1,22 +1,35 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useRef, useState, useTransition } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { toast } from "sonner";
-import { lookupSteamGame, quickAddGame } from "@/actions/admin/games";
+import { lookupGameLink, quickAddGame } from "@/actions/admin/games";
 import { Field, FieldError } from "@/components/admin/field";
+import { toastFormError, useClearableErrors } from "@/components/admin/form-errors";
+import { GameCoverField } from "@/components/admin/game-cover-field";
+import {
+  failedEntry,
+  initLinks,
+  type LinkNotice,
+  linkInfo,
+  noticeForLookup,
+  steamAppIdOf,
+  type LinkSuggestion,
+} from "@/components/admin/game-links-logic";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { parseSteamAppId } from "@/lib/steam";
-import type { FormState, SteamLookupDTO } from "@/lib/types";
+import { MAX_COVER_BYTES } from "@/lib/cover";
+import { filesError } from "@/lib/image-input";
+import { parseStoreLink } from "@/lib/stores";
+import type { FormState, GameLinkLookupDTO } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type Category = { id: number; name: string };
 
-/** Cadastro de um jogo em duas etapas: buscar o link da Steam e confirmar. */
+/** Cadastro de um jogo em duas etapas: o link de uma loja e a confirmação. */
 export function QuickAddGame({ categories }: { categories: Category[] }) {
   // O Next preserva o estado entre navegações; e depois de cadastrar recomeça.
   const { bfcacheId } = useRouter();
@@ -30,32 +43,80 @@ export function QuickAddGame({ categories }: { categories: Category[] }) {
   );
 }
 
-/** O resultado da busca e o link que o gerou. */
-type Found = SteamLookupDTO & { steamUrl: string };
+/** O que a confirmação precisa saber sobre o link (a leitura é só uma sugestão). */
+type Step =
+  | { kind: "idle" }
+  | { kind: "searching" }
+  | { kind: "duplicate"; id: number; name: string }
+  | { kind: "confirm"; id: number; url: string; suggestion: LinkSuggestion | null; notice: LinkNotice | null };
 
 function QuickAdd({ categories, onReset }: { categories: Category[]; onReset: () => void }) {
-  const [steamUrl, setSteamUrl] = useState("");
-  const [found, setFound] = useState<Found | null>(null);
+  const [url, setUrl] = useState("");
+  const [step, setStep] = useState<Step>({ kind: "idle" });
   const [error, setError] = useState<string>();
-  const [searching, startSearch] = useTransition();
-  // Respostas de buscas antigas (o link mudou no meio) são ignoradas.
+  // Respostas de buscas antigas (o link mudou, ou "Preencher à mão") são ignoradas.
   const latest = useRef(0);
 
-  function search(event: React.FormEvent) {
+  function toConfirm(text: string, dto: GameLinkLookupDTO | null, notice: LinkNotice | null): Step {
+    const suggestion: LinkSuggestion | null =
+      dto?.suggestion && (dto.suggestion.name || dto.suggestion.coverUrl)
+        ? {
+            key: 0,
+            store: dto.store,
+            storeName: dto.storeName,
+            name: dto.suggestion.name,
+            coverUrl: dto.suggestion.coverUrl,
+            coverStyle: dto.suggestion.coverStyle,
+          }
+        : null;
+    return { kind: "confirm", id: ++latest.current, url: text, suggestion, notice };
+  }
+
+  /** Abre a confirmação sem leitura (loja manual ou "Preencher à mão"). */
+  function fillByHand(text: string, notice: LinkNotice | null) {
+    setStep(toConfirm(text, null, notice));
+  }
+
+  async function search(event: React.FormEvent) {
     event.preventDefault();
-    if (!parseSteamAppId(steamUrl)) {
-      setError("Use o link da página do jogo: https://store.steampowered.com/app/...");
+    const text = url.trim();
+    const parsed = parseStoreLink(text);
+    if (!parsed.ok) {
+      setError(parsed.message);
       return;
     }
     setError(undefined);
+    const info = linkInfo(text);
+    // Loja manual ou endereço fora do padrão: nada a consultar, vai direto para a confirmação.
+    if (!info.canLookup) {
+      fillByHand(
+        text,
+        info.staticNotice ? { tone: "info", text: info.staticNotice, duplicate: null, sameName: null } : null,
+      );
+      return;
+    }
     const request = ++latest.current;
-    startSearch(async () => {
-      const result = await lookupSteamGame(steamUrl);
+    setStep({ kind: "searching" });
+    let next: Step;
+    try {
+      const result = await lookupGameLink(text);
       if (request !== latest.current) return;
-      if (result.ok) setFound({ ...result.data, steamUrl });
-      else setError(result.message);
-    });
+      if (result.ok && result.data.duplicate) {
+        next = { kind: "duplicate", ...result.data.duplicate };
+      } else if (result.ok) {
+        next = toConfirm(text, result.data, noticeForLookup({ url: text, status: "done", dto: result.data }));
+      } else {
+        next = toConfirm(text, null, noticeForLookup(failedEntry(text, info.store, result.message)));
+      }
+    } catch {
+      // Falha de rede ou do servidor: vira aviso e o preenchimento manual continua livre.
+      if (request !== latest.current) return;
+      next = toConfirm(text, null, noticeForLookup(failedEntry(text, info.store)));
+    }
+    setStep(next);
   }
+
+  const searching = step.kind === "searching";
 
   return (
     <section
@@ -63,110 +124,172 @@ function QuickAdd({ categories, onReset }: { categories: Category[]; onReset: ()
       className="flex flex-col gap-4 rounded-xl border border-dashed border-primary/40 bg-card p-4.5"
     >
       {/* noValidate: a mensagem de link inválido é a nossa. */}
-      <form noValidate onSubmit={search} className="flex flex-wrap items-end gap-3">
+      <form noValidate onSubmit={(event) => void search(event)} className="flex flex-wrap items-end gap-3">
         <div className="flex flex-[1_1_20rem] flex-col gap-1.5">
-          <Label htmlFor="quick-steam" className="font-bold">
-            Cadastro rápido pelo link da Steam
+          <Label htmlFor="quick-link" className="font-bold">
+            Cadastro rápido pelo link da loja
           </Label>
           <Input
-            id="quick-steam"
+            id="quick-link"
             type="url"
-            placeholder="https://store.steampowered.com/app/..."
+            placeholder="Link do jogo na Steam, GOG, Nintendo, Google Play ou App Store"
             maxLength={500}
-            value={steamUrl}
+            value={url}
             onChange={(event) => {
-              setSteamUrl(event.target.value);
+              setUrl(event.target.value);
               latest.current++;
-              setFound(null);
+              setStep({ kind: "idle" });
               setError(undefined);
             }}
             aria-invalid={error !== undefined}
+            aria-describedby={error ? "quick-link-error" : undefined}
             className="h-11"
           />
         </div>
         <Button type="submit" variant="secondary" size="xl" className="px-5" disabled={searching}>
-          {searching ? "Buscando..." : "Buscar na Steam"}
+          {searching ? "Buscando..." : "Buscar"}
         </Button>
+        {searching && (
+          <Button
+            type="button"
+            variant="outline"
+            size="xl"
+            onClick={() => fillByHand(url.trim(), null)}
+          >
+            Preencher à mão
+          </Button>
+        )}
       </form>
-      <FieldError message={error} />
+      <div id="quick-link-error">
+        <FieldError message={error} />
+      </div>
 
-      {found?.duplicate && (
+      {step.kind === "duplicate" && (
         <p role="status" className="flex flex-wrap items-center gap-x-3">
           Este jogo já está cadastrado
           <Link
-            href={`/admin/jogos/${found.duplicate.id}`}
+            href={`/admin/jogos/${step.id}`}
             className="flex min-h-11 items-center text-primary underline"
           >
-            Editar {found.duplicate.name}
+            Editar {step.name}
           </Link>
         </p>
       )}
-      {found && !found.duplicate && (
-        <Confirm key={found.appId} found={found} categories={categories} onReset={onReset} />
+      {step.kind === "confirm" && (
+        <Confirm
+          key={step.id}
+          url={step.url}
+          suggestion={step.suggestion}
+          notice={step.notice}
+          categories={categories}
+          onReset={onReset}
+        />
       )}
     </section>
   );
 }
 
+const noticeTone: Record<LinkNotice["tone"], string> = {
+  ok: "text-emerald-400",
+  info: "text-muted-foreground",
+  warn: "rounded-md border border-primary/60 bg-primary/10 px-2.5 py-2 text-foreground",
+};
+
 function Confirm({
-  found,
+  url,
+  suggestion,
+  notice,
   categories,
   onReset,
 }: {
-  found: Found;
+  url: string;
+  suggestion: LinkSuggestion | null;
+  notice: LinkNotice | null;
   categories: Category[];
   onReset: () => void;
 }) {
-  const [name, setName] = useState(found.name ?? "");
+  const [name, setName] = useState(suggestion?.name ?? "");
   const [selected, setSelected] = useState<number[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [state, formAction, pending] = useActionState(
     async (prev: FormState, formData: FormData) => {
       const result = await quickAddGame(prev, formData);
       if (result.ok) {
         toast.success(result.message ?? "Jogo cadastrado.");
         onReset();
+      } else {
+        toastFormError(result);
       }
       return result;
     },
     {},
   );
-  const errors = state.fieldErrors ?? {};
+  const { errors, clear } = useClearableErrors(state);
+  const sameName = notice?.sameName ?? null;
 
   return (
     <form
       aria-label="Confirmar cadastro"
       className="flex flex-col gap-4 border-t pt-4"
+      noValidate
       // onSubmit em vez de `action`: o React limparia os campos mesmo com erro.
       onSubmit={(event) => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
+        const tooBig = filesError(formData, MAX_COVER_BYTES);
+        if (tooBig) {
+          setFileError(tooBig);
+          toast.error(tooBig);
+          return;
+        }
+        setFileError(null);
         startTransition(() => formAction(formData));
       }}
     >
-      <input type="hidden" name="steamUrl" value={found.steamUrl} />
-      <div className="flex flex-wrap items-start gap-4">
-        <CoverPreview src={found.coverUrl} />
-        <div className="min-w-0 flex-[1_1_16rem]">
-          <Field
-            id="quick-name"
-            label="Nome"
-            hint={
-              found.name === null ? "Não foi possível obter o nome na Steam; digite-o." : undefined
-            }
-            error={errors.name}
-          >
-            <Input
-              id="quick-name"
-              name="name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={120}
-              required
-              className="h-11"
-            />
-          </Field>
-        </div>
+      <input type="hidden" name="linkUrl" value={url} />
+      <input type="hidden" name="primaryLink" value={0} />
+
+      <div role="status" aria-live="polite" className="flex flex-col gap-1 text-sm">
+        {notice?.text && <p className={cn(noticeTone[notice.tone])}>{notice.text}</p>}
+        {sameName && (
+          <p className="text-muted-foreground">
+            Já existe um jogo com este nome:{" "}
+            <Link href={`/admin/jogos/${sameName.id}`} className="text-primary underline">
+              {sameName.name}
+            </Link>
+          </p>
+        )}
       </div>
+
+      <Field
+        id="quick-name"
+        label="Nome"
+        hint={suggestion?.name ? undefined : "Digite o nome do jogo."}
+        error={errors.name}
+      >
+        <Input
+          id="quick-name"
+          name="name"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            clear("name");
+          }}
+          maxLength={120}
+          className="h-11"
+        />
+      </Field>
+
+      <GameCoverField
+        suggestions={suggestion ? [suggestion] : []}
+        steamAppId={steamAppIdOf(initLinks([url]))}
+        error={errors.cover}
+        submitError={fileError}
+        onChange={() => {
+          clear("cover");
+          setFileError(null);
+        }}
+      />
 
       <fieldset>
         <legend className="mb-1 text-sm font-bold">Categorias (opcional)</legend>
@@ -201,7 +324,7 @@ function Confirm({
         <FieldError message={errors.categoryIds} />
       </fieldset>
 
-      <FieldError message={errors.steamUrl ?? (state.ok ? undefined : state.message)} />
+      <FieldError message={errors["link-0"] ?? (state.ok ? undefined : state.message)} />
       <div className="flex flex-wrap gap-2.5">
         <Button type="submit" size="xl" className="px-7 font-black" disabled={pending}>
           {pending ? "Cadastrando..." : "Cadastrar"}
@@ -211,28 +334,5 @@ function Confirm({
         </Button>
       </div>
     </form>
-  );
-}
-
-function CoverPreview({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-
-  if (failed) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        Não foi possível carregar a prévia da capa.
-      </p>
-    );
-  }
-
-  return (
-    <Image
-      src={src}
-      alt="Prévia da capa"
-      width={460}
-      height={215}
-      onError={() => setFailed(true)}
-      className="aspect-[460/215] w-full max-w-60 rounded-lg border object-cover"
-    />
   );
 }

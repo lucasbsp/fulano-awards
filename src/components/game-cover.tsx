@@ -18,6 +18,8 @@ type Props = {
   className?: string;
   /** Classes da imagem (nas duas camadas, no modo "icon"). */
   imgClassName?: string;
+  /** Chamada quando a imagem principal carrega, com o tamanho natural (usada na prévia do admin). */
+  onImageLoad?: (size: { width: number; height: number }) => void;
 };
 
 export function GameCover({
@@ -29,9 +31,17 @@ export function GameCover({
   loading,
   className,
   imgClassName,
+  onImageLoad,
 }: Props) {
   // A falha vale para o `src` em que ocorreu; trocar o `src` tenta de novo.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  function reportSize(event: React.SyntheticEvent<HTMLImageElement>) {
+    const { naturalWidth, naturalHeight } = event.currentTarget;
+    if (onImageLoad && naturalWidth > 0 && naturalHeight > 0) {
+      onImageLoad({ width: naturalWidth, height: naturalHeight });
+    }
+  }
 
   // Sem endereço seguro (ou com falha ao carregar), mostra o espaço reservado.
   if (!src || failedSrc === src) {
@@ -59,6 +69,7 @@ export function GameCover({
         sizes={sizes}
         loading={loading}
         onError={() => setFailedSrc(src)}
+        onLoad={reportSize}
         className={cn("aspect-[460/215] w-full bg-muted object-cover", className, imgClassName)}
       />
     );
@@ -89,6 +100,7 @@ export function GameCover({
           sizes={sizes}
           loading={loading}
           onError={() => setFailedSrc(src)}
+          onLoad={reportSize}
           className={cn("rounded-[18%] object-contain shadow-lg", imgClassName)}
         />
       </div>

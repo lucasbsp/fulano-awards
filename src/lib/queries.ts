@@ -76,8 +76,6 @@ export type GameDetail = {
   id: number;
   name: string;
   description: string | null;
-  /** Link Steam (derivado de `links`); compatibilidade com o formulário atual. */
-  steamUrl: string | null;
   imageUrl: string;
   coverStyle: "wide" | "icon";
   /** Todos os links do jogo, o principal primeiro. */
@@ -636,6 +634,7 @@ export async function getGame(id: number): Promise<GameDetail | null> {
     .where(eq(games.id, id))
     .limit(1);
   if (!game) return null;
+  const { steamUrl, ...detail } = game;
 
   const [links, voteRows, storeLinks] = await Promise.all([
     db
@@ -659,12 +658,10 @@ export async function getGame(id: number): Promise<GameDetail | null> {
 
   // Rede de segurança: sem linhas em game_links, o steam_url antigo vale como link Steam.
   const gameLinksList: { store: StoreId; url: string }[] =
-    storeLinks.length === 0 && game.steamUrl ? [{ store: "steam", url: game.steamUrl }] : storeLinks;
-  const steamLink = gameLinksList.find((link) => link.store === "steam");
+    storeLinks.length === 0 && steamUrl ? [{ store: "steam", url: steamUrl }] : storeLinks;
 
   return {
-    ...game,
-    steamUrl: steamLink?.url ?? null,
+    ...detail,
     links: gameLinksList,
     categoryIds: links.map((link) => link.categoryId),
     votesByCategory: Object.fromEntries(

@@ -3,11 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { closeDb, type Db } from "@/db";
 import { categories, categoryGames, editions, gameLinks, games } from "@/db/schema";
 import type { StoreSuggestion } from "@/lib/store-lookup";
-import type { SteamApp } from "@/lib/steam-store";
 import { createTestDb } from "@/test/db";
 import {
   lookupGameLink,
-  lookupSteamGame,
   quickAddGame,
   removeGameFromCategory,
   saveGame,
@@ -17,14 +15,12 @@ import {
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   revalidatePath: vi.fn(),
-  fetchSteamApp: vi.fn<(appId: number) => Promise<SteamApp>>(),
   readStoreLink: vi.fn<(link: unknown) => Promise<StoreSuggestion>>(),
   saveImage: vi.fn<() => Promise<string>>(),
   deleteStoredImage: vi.fn<(url: string | null | undefined) => Promise<void>>(),
 }));
 
 vi.mock("@/lib/dal", () => ({ requireAdmin: mocks.requireAdmin }));
-vi.mock("@/lib/steam-store", () => ({ fetchSteamApp: mocks.fetchSteamApp }));
 vi.mock("@/lib/store-lookup", () => ({ readStoreLink: mocks.readStoreLink }));
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
@@ -72,10 +68,6 @@ beforeEach(async () => {
   globalThis.fetch = (() => {
     throw new Error("rede proibida nos testes");
   }) as typeof fetch;
-  mocks.fetchSteamApp.mockResolvedValue({
-    name: "Portal 2",
-    headerImage: null,
-  });
   mocks.readStoreLink.mockResolvedValue({
     status: "manual",
     name: null,
@@ -92,7 +84,7 @@ function form(values: Record<string, string> = {}, chosen = categoryIds): FormDa
   const data = new FormData();
   for (const [key, value] of Object.entries({
     name: "Portal 2",
-    steamUrl: LINK,
+    linkUrl: LINK,
     ...values,
   })) {
     data.append(key, value);
@@ -101,7 +93,7 @@ function form(values: Record<string, string> = {}, chosen = categoryIds): FormDa
   return data;
 }
 
-/** Formulário no formato novo: `linkUrl` repetido, sem o campo antigo steamUrl. */
+/** Formulário com vários `linkUrl` (um por linha do formulário). */
 function linksForm(
   linkUrls: string[],
   values: Record<string, string> = {},
@@ -148,23 +140,29 @@ describe("quickAddGame", () => {
     expect(links.map((link) => link.categoryId).sort()).toEqual([...categoryIds].sort());
     expect(mocks.requireAdmin).toHaveBeenCalledWith("/admin/jogos");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin", "layout");
-    expect(mocks.fetchSteamApp).not.toHaveBeenCalled();
     expect(mocks.readStoreLink).not.toHaveBeenCalled();
+  });
+
+  it("usa a capa sugerida pela loja quando coverSource é store", async () => {
+    const header =
+      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/abc/header.jpg?t=1";
+    await quickAddGame({}, form({ coverSource: "store", coverUrl: header }));
+    const [row] = await db.select().from(games);
+    expect(row.imageUrl).toBe(header);
   });
 
   it("recusa jogo duplicado (mesma loja e identificador)", async () => {
     await quickAddGame({}, form());
     const message = dupMessage("Portal 2");
     expect(await quickAddGame({}, form({ name: "Outro" }))).toEqual({
-      fieldErrors: { "link-0": message, steamUrl: message },
+      fieldErrors: { "link-0": message },
     });
     expect(await db.select().from(games)).toHaveLength(1);
   });
 
-  it.each(["", "isso não é um link"])("recusa o link %j", async (steamUrl) => {
-    const result = await quickAddGame({}, form({ steamUrl }));
+  it.each(["", "isso não é um link"])("recusa o link %j", async (linkUrl) => {
+    const result = await quickAddGame({}, form({ linkUrl }));
     expect(result.fieldErrors?.["link-0"]).toBeDefined();
-    expect(result.fieldErrors?.steamUrl).toBeDefined();
     expect(await db.select().from(games)).toHaveLength(0);
   });
 
@@ -268,14 +266,6 @@ describe("saveGame: links", () => {
     expect(await saveGame({}, withCover(linksForm([])))).toBeUndefined();
     const [game] = await db.select().from(games);
     expect(await linksOf(game.id)).toEqual([]);
-  });
-
-  it("UI antiga: editar pelo campo steamUrl preserva os links de outras lojas", async () => {
-    await saveGame({}, linksForm([LINK, GOG]));
-    const [game] = await db.select().from(games);
-    expect(await saveGame({}, form({ id: String(game.id), name: "Portal 2 HD" }))).toBeUndefined();
-    const links = await linksOf(game.id);
-    expect(links.map((link) => link.store)).toEqual(["steam", "gog"]);
   });
 });
 
@@ -425,58 +415,6 @@ describe("jogo sem categoria", () => {
     });
     expect(await db.select().from(categoryGames)).toHaveLength(0);
     expect(await db.select().from(games)).toHaveLength(1);
-  });
-});
-
-describe("lookupSteamGame", () => {
-  it("devolve nome e capa", async () => {
-    expect(await lookupSteamGame(LINK)).toEqual({
-      ok: true,
-      data: { appId: 620, name: "Portal 2", coverUrl: COVER, duplicate: null },
-    });
-    expect(mocks.fetchSteamApp).toHaveBeenCalledWith(620);
-  });
-
-  it("usa a capa informada pela Steam", async () => {
-    const header =
-      "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/abc/header.jpg?t=1";
-    mocks.fetchSteamApp.mockResolvedValue({
-      name: "Portal 2",
-      headerImage: header,
-    });
-    expect(await lookupSteamGame(LINK)).toMatchObject({
-      data: { coverUrl: header },
-    });
-    // Ao salvar, a capa vem do formulário (coverSource "store"): salvar não consulta a Steam.
-    await quickAddGame({}, form({ coverSource: "store", coverUrl: header }));
-    const [row] = await db.select().from(games);
-    expect(row.imageUrl).toBe(header);
-  });
-
-  it("aponta o duplicado sem consultar a Steam", async () => {
-    await quickAddGame({}, form());
-    mocks.fetchSteamApp.mockClear();
-    const result = await lookupSteamGame(LINK);
-    expect(result).toMatchObject({
-      ok: true,
-      data: { duplicate: { name: "Portal 2" } },
-    });
-    expect(mocks.fetchSteamApp).not.toHaveBeenCalled();
-  });
-
-  it("devolve name null quando a Steam falha", async () => {
-    mocks.fetchSteamApp.mockResolvedValue({ name: null, headerImage: null });
-    expect(await lookupSteamGame(LINK)).toMatchObject({
-      ok: true,
-      data: { name: null },
-    });
-  });
-
-  it("recusa link inválido", async () => {
-    expect(await lookupSteamGame("https://exemplo.com")).toMatchObject({
-      error: "invalid",
-    });
-    expect(mocks.fetchSteamApp).not.toHaveBeenCalled();
   });
 });
 

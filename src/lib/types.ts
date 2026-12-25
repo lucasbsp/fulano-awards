@@ -169,13 +169,3 @@ export type GameLinkLookupDTO = {
   /** Outro jogo com o mesmo nome: só um aviso. */
   sameName: { id: number; name: string } | null;
 };
-
-/** Resultado da busca de um link no cadastro rápido de jogo. */
-export type SteamLookupDTO = {
-  appId: number;
-  /** `null`: não foi possível obter o nome na Steam. */
-  name: string | null;
-  coverUrl: string;
-  /** Jogo já cadastrado com o mesmo appId. */
-  duplicate: { id: number; name: string } | null;
-};

@@ -1,14 +1,21 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useState } from "react";
 import { toast } from "sonner";
 import { saveGame } from "@/actions/admin/games";
 import { Field, FieldError } from "@/components/admin/field";
+import { toastFormError, useClearableErrors } from "@/components/admin/form-errors";
 import { deletedVotesWarning } from "@/components/admin/format";
-import { FILE_INPUT_CLASS } from "@/components/admin/image-field";
+import { GameCoverField } from "@/components/admin/game-cover-field";
+import { GameLinksField, useGameLinks } from "@/components/admin/game-links-field";
+import {
+  collectSuggestions,
+  hasDuplicate,
+  steamAppIdOf,
+  suggestedNames,
+} from "@/components/admin/game-links-logic";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -22,10 +29,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { COVER_MIME_TYPES, MAX_COVER_BYTES } from "@/lib/cover";
+import { MAX_COVER_BYTES } from "@/lib/cover";
 import { filesError } from "@/lib/image-input";
 import type { GameDetail } from "@/lib/queries";
-import { parseSteamAppId, steamHeaderUrl } from "@/lib/steam";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -45,8 +51,9 @@ export function GameForm(props: Props) {
         game.id,
         game.name,
         game.description,
-        game.steamUrl,
+        game.links,
         game.imageUrl,
+        game.coverStyle,
         game.categoryIds,
       ]
     : [];
@@ -56,35 +63,48 @@ export function GameForm(props: Props) {
 }
 
 function GameFields({ categories, game }: Props) {
-  const [state, formAction, pending] = useActionState(saveGame, {});
-  const [steamUrl, setSteamUrl] = useState(game?.steamUrl ?? "");
+  const [state, formAction, pending] = useActionState(
+    async (prev: Parameters<typeof saveGame>[0], formData: FormData) => {
+      const result = await saveGame(prev, formData);
+      // Salvar com sucesso redireciona; só os erros chegam até aqui.
+      if (result) toastFormError(result);
+      return result;
+    },
+    {},
+  );
+  const { errors, clear } = useClearableErrors(state);
+  const isNew = !game;
+  const links = useGameLinks(
+    game?.links.map((link) => link.url) ?? [],
+    game?.id,
+  );
+  const [name, setName] = useState(game?.name ?? "");
+  /** Nome preenchido sozinho pela primeira leitura (jogo novo com o campo vazio). */
+  const [autoFilled, setAutoFilled] = useState<{ name: string; storeName: string } | null>(null);
   const [selected, setSelected] = useState<number[]>(game?.categoryIds ?? []);
-  const [filePreview, setFilePreview] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   /** Dados aguardando a confirmação de que votos serão apagados. */
   const [toConfirm, setToConfirm] = useState<FormData | null>(null);
 
-  const errors = state.fieldErrors ?? {};
-  const appId = parseSteamAppId(steamUrl);
-  const previewUrl = appId
-    ? steamHeaderUrl(appId)
-    : (filePreview ?? game?.imageUrl ?? null);
+  const suggestions = collectSuggestions(links.state, links.lookups);
+  const names = suggestedNames(suggestions);
+  const duplicate = hasDuplicate(links.state, links.lookups);
+
+  // Jogo novo com o nome vazio: a primeira leitura que traz um nome preenche o campo.
+  if (isNew && autoFilled === null && names.length > 0 && name.trim() === "") {
+    setName(names[0].name);
+    setAutoFilled(names[0]);
+  }
+  const otherNames = names.filter(
+    (item) => item.name.trim().toLowerCase() !== name.trim().toLowerCase(),
+  );
 
   const lostVotes = (game?.categoryIds ?? [])
     .filter((id) => !selected.includes(id))
     .reduce((sum, id) => sum + (game?.votesByCategory[id] ?? 0), 0);
 
-  function handleFile(input: HTMLInputElement) {
-    if (filePreview) URL.revokeObjectURL(filePreview);
-    const file = input.files?.[0];
-    if (file && file.size > MAX_COVER_BYTES) {
-      // O arquivo continua no campo: o envio é barrado e o erro permanece visível.
-      setFilePreview(null);
-      setFileError("A imagem deve ter no máximo 4 MB.");
-      return;
-    }
-    setFileError(null);
-    setFilePreview(file ? URL.createObjectURL(file) : null);
+  function clearLinkErrors() {
+    clear(...Object.keys(errors).filter((key) => key.startsWith("link")));
   }
 
   function send(formData: FormData) {
@@ -95,9 +115,15 @@ function GameFields({ categories, game }: Props) {
     <>
       <form
         className="flex flex-col gap-5"
+        // Quem valida é o servidor, com a mensagem junto do campo.
+        noValidate
         // onSubmit em vez de `action`: o React limparia os campos mesmo com erro.
         onSubmit={(event) => {
           event.preventDefault();
+          if (duplicate) {
+            toast.error("Um dos links já está em outro jogo. Remova ou troque o link para salvar.");
+            return;
+          }
           const formData = new FormData(event.currentTarget);
           const tooBig = filesError(formData, MAX_COVER_BYTES);
           if (tooBig) {
@@ -105,6 +131,7 @@ function GameFields({ categories, game }: Props) {
             toast.error(tooBig);
             return;
           }
+          setFileError(null);
           if (lostVotes > 0) setToConfirm(formData);
           else send(formData);
         }}
@@ -115,12 +142,44 @@ function GameFields({ categories, game }: Props) {
           <Input
             id="game-name"
             name="name"
-            defaultValue={game?.name}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              clear("name");
+            }}
             maxLength={120}
             required
+            aria-describedby="game-name-notes"
             className="max-sm:h-11"
           />
         </Field>
+        <div id="game-name-notes" role="status" aria-live="polite" className="-mt-3.5 flex flex-col gap-1 text-sm">
+          {autoFilled && name === autoFilled.name && (
+            <p className="text-emerald-400">
+              Preenchido com o nome lido {autoFilled.storeName ? `de ${autoFilled.storeName}` : "da loja"}. Pode editar.
+            </p>
+          )}
+          {otherNames.map((item) => (
+            <p key={item.name} className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+              <span>
+                Sugestão: {item.name} <span className="text-xs">({item.storeName})</span>
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="max-sm:min-h-11"
+                onClick={() => {
+                  setName(item.name);
+                  setAutoFilled(null);
+                  clear("name");
+                }}
+              >
+                Usar
+              </Button>
+            </p>
+          ))}
+        </div>
 
         <Field
           id="game-description"
@@ -136,45 +195,19 @@ function GameFields({ categories, game }: Props) {
           />
         </Field>
 
-        <Field
-          id="game-steam"
-          label="Link da Steam (opcional)"
-          hint="Com o link, a capa vem da Steam."
-          error={errors.steamUrl}
-        >
-          <Input
-            id="game-steam"
-            name="steamUrl"
-            type="url"
-            placeholder="https://store.steampowered.com/app/..."
-            value={steamUrl}
-            onChange={(event) => setSteamUrl(event.target.value)}
-            className="max-sm:h-11"
-          />
-        </Field>
+        <GameLinksField links={links} errors={errors} onEdit={clearLinkErrors} />
 
-        <Field
-          id="game-cover"
-          label="Capa"
-          hint={
-            appId
-              ? "Upload desativado: a capa do link da Steam será usada."
-              : "JPEG, PNG, WebP ou AVIF de até 4 MB. Ideal: 460×215."
-          }
-          error={fileError ?? errors.cover}
-        >
-          <Input
-            id="game-cover"
-            name="cover"
-            type="file"
-            accept={COVER_MIME_TYPES.join(",")}
-            disabled={appId !== null}
-            onChange={(event) => handleFile(event.currentTarget)}
-            className={FILE_INPUT_CLASS}
-          />
-        </Field>
-
-        {previewUrl && <CoverPreview key={previewUrl} src={previewUrl} />}
+        <GameCoverField
+          suggestions={suggestions}
+          steamAppId={steamAppIdOf(links.state)}
+          current={game ? { url: game.imageUrl, coverStyle: game.coverStyle } : undefined}
+          error={errors.cover}
+          submitError={fileError}
+          onChange={() => {
+            clear("cover");
+            setFileError(null);
+          }}
+        />
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">
@@ -211,13 +244,18 @@ function GameFields({ categories, game }: Props) {
         </fieldset>
 
         {state.message && <FieldError message={state.message} />}
+        {duplicate && (
+          <p role="alert" className="text-sm text-destructive">
+            Um dos links já está em outro jogo. Remova ou troque o link para salvar.
+          </p>
+        )}
 
         <div className="flex gap-2">
           <Button
             type="submit"
             size="xl"
             className="max-sm:min-h-11 max-sm:flex-1"
-            disabled={pending}
+            disabled={pending || duplicate}
           >
             {pending ? "Salvando..." : "Salvar"}
           </Button>
@@ -261,28 +299,5 @@ function GameFields({ categories, game }: Props) {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-function CoverPreview({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-
-  if (failed) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        Não foi possível carregar a prévia da capa. Confira o link ou o arquivo.
-      </p>
-    );
-  }
-
-  return (
-    <Image
-      src={src}
-      alt="Prévia da capa"
-      width={460}
-      height={215}
-      onError={() => setFailed(true)}
-      className="aspect-[460/215] w-full max-w-[460px] rounded-lg border object-cover"
-    />
   );
 }
