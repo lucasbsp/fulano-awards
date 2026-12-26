@@ -14,9 +14,10 @@ const statements = readFileSync("drizzle/0010_lojas_dos_jogos.sql", "utf8")
 const copyStatement = statements.find((part) => part.startsWith("INSERT INTO"))!;
 
 let db: Db;
+// Aplica todas as migrations num banco em memória: perto do limite padrão de 10 s em máquinas lentas.
 beforeAll(async () => {
   db = await createTestDb();
-});
+}, 60_000);
 
 async function newGame(steamAppId: number | null = null) {
   const [game] = await db

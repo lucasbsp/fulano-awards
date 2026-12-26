@@ -4,6 +4,7 @@ import {
   GOG_PAGE,
   ITUNES_EMPTY,
   ITUNES_RESULT,
+  NINTENDO_BR_PAGE,
   NINTENDO_PAGE,
   PAGE_STRANGE_IMAGE_HOST,
   PLAY_PAGE,
@@ -62,6 +63,37 @@ describe("readStoreLink", () => {
       name: "The Legend of Zelda™: Tears of the Kingdom",
       externalId: "zelda-totk-switch",
     });
+  });
+
+  it("Nintendo Brasil: nome limpo, capa e endereço /pt-br/", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => page(NINTENDO_BR_PAGE));
+    const slug = "the-legend-of-zelda-ocarina-of-time-switch-2";
+    const result = await readStoreLink(
+      { store: "nintendo", url: `https://www.nintendo.com/pt-br/store/products/${slug}/`, externalId: slug },
+      fetcher,
+    );
+    expect(result).toMatchObject({
+      status: "ok",
+      name: "The Legend of Zelda: Ocarina of Time – Nintendo Switch 2 Exclusive",
+      externalId: slug,
+      finalUrl: `https://www.nintendo.com/pt-br/store/products/${slug}/`,
+    });
+    expect(result.coverUrl).toContain("assets.nintendo.com");
+    expect(fetcher.mock.calls[0][0]).toBe(`https://www.nintendo.com/pt-br/store/products/${slug}/`);
+  });
+
+  it("Nintendo: redirecionamento para fora de /store/products/ é descartado", async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 302, headers: { location: "https://www.nintendo.com/pt-br/" } }),
+      )
+      .mockResolvedValueOnce(page(NINTENDO_BR_PAGE));
+    const result = await readStoreLink(
+      { store: "nintendo", url: "https://www.nintendo.com/pt-br/store/products/x-switch/", externalId: "x-switch" },
+      fetcher,
+    );
+    expect(result).toMatchObject({ status: "unavailable", name: null, coverUrl: null, finalUrl: null });
   });
 
   it("og:image de host estranho dá nome sem capa (partial)", async () => {

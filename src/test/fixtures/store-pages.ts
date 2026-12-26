@@ -21,6 +21,12 @@ export const NINTENDO_PAGE = `<!DOCTYPE html>
 <meta property="og:image" content="https://assets.nintendo.com/image/upload/zelda-totk.jpg">
 </head><body></body></html>`;
 
+export const NINTENDO_BR_PAGE = `<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta property="og:title" content="The Legend of Zelda: Ocarina of Time – Nintendo Switch 2 Exclusive - Site Oficial da Nintendo para Brasil">
+<meta property="og:image" content="https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch2/70010000130792/1eeacfc0995ba8e6026087489a4cfec835cb5b03dcd32c1c8f4eaba88802900f">
+</head><body></body></html>`;
+
 export const PAGE_WITHOUT_OG = `<!DOCTYPE html>
 <html><head><title>Sem og</title><meta name="description" content="nada"></head><body></body></html>`;
 

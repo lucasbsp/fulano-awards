@@ -13,9 +13,10 @@ Cada versão é uma tag no GitHub (`v1.0.0`). Para usar uma versão específica:
 Funcionalidade nova, **sem efeito até você usar**: os jogos que você já cadastrou continuam iguais, com o link da Steam como link principal. O banco se atualiza sozinho na publicação (a migration 0010 só acrescenta uma tabela e uma coluna e copia os links da Steam), e os dados existentes continuam.
 
 **Várias lojas por jogo**
-- Cada jogo aceita vários links: Steam, GOG, Nintendo EUA, Google Play, App Store, Epic, itch.io, PlayStation, Xbox e "Outro link". Um deles é o principal (marcado como **Principal**), e é o que o ícone no cartão do jogo abre.
-- **Leitura opcional de nome e capa** para Steam, GOG, Nintendo EUA, Google Play e App Store: cole o link e clique em **Buscar dados**. Nas outras lojas (e na Nintendo Brasil) o cadastro é manual. Se a leitura falhar, você preenche nome, link e capa à mão: salvar um jogo nunca depende da loja.
+- Cada jogo aceita vários links: Steam, GOG, Nintendo (EUA e Brasil), Google Play, App Store, Epic, itch.io, PlayStation, Xbox e "Outro link". Um deles é o principal (marcado como **Principal**), e é o que o ícone no cartão do jogo abre.
+- **Leitura opcional de nome e capa** para Steam, GOG, Nintendo (lojas dos EUA e do Brasil), Google Play e App Store: cole o link e clique em **Buscar dados**. Nas outras lojas (e em outras páginas da Nintendo) o cadastro é manual. Se a leitura falhar, você preenche nome, link e capa à mão: salvar um jogo nunca depende da loja.
 - O cadastro rápido agora funciona com o link de qualquer uma dessas lojas. O mesmo jogo cadastrado por lojas diferentes gera só um aviso de nome parecido (juntar jogos não é possível, porque apagar um jogo apaga os votos dele).
+- O aviso "Já existe um jogo com este nome" vale em qualquer cadastro (com ou sem link, em qualquer loja ou digitando o nome à mão), com confirmação antes de salvar.
 - **Capa em ícone:** para jogos com imagem quadrada (como os de celular), escolha o formato **Ícone** e a capa aparece sobre um fundo desfocado, sem cortes.
 - O texto padrão da política de privacidade cita as novas lojas.
 

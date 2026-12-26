@@ -16,17 +16,17 @@ Um jogo só aparece no site se estiver **em pelo menos uma categoria** da ediç�
 2. **Categorias** → **Nova categoria**: informe o nome e, se quiser, uma descrição. Na parte **Aparência** ficam a cor e as imagens.
    - Para mudar a ordem, arraste a categoria pelo puxador à esquerda.
 3. **Jogos**:
-   - **Cadastro rápido pelo link de uma loja:** cole o endereço da página do jogo (Steam, GOG, Nintendo EUA, Google Play ou App Store), clique em **Buscar dados**, escolha as categorias e **Cadastrar**. O nome e a capa vêm sozinhos.
+   - **Cadastro rápido pelo link de uma loja:** cole o endereço da página do jogo (Steam, GOG, Nintendo (EUA ou Brasil), Google Play ou App Store), clique em **Buscar dados**, escolha as categorias e **Cadastrar**. O nome e a capa vêm sozinhos.
    - **Novo jogo:** para jogos de outras lojas, ou para colocar descrição e uma capa sua. Você pode juntar **vários links de lojas** no mesmo jogo.
    - Na lista, você muda as categorias de cada jogo.
 
    **Lojas dos jogos**
-   - Com **leitura automática** de nome e capa: Steam, GOG, Nintendo EUA, Google Play e App Store. Cole o link e clique em **Buscar dados**.
-   - Só **link manual** (você digita nome e capa): Epic, itch.io, PlayStation, Xbox, Nintendo Brasil e "Outro link".
+   - Com **leitura automática** de nome e capa: Steam, GOG, Nintendo (lojas dos EUA e do Brasil, páginas `/store/products/`), Google Play e App Store. Cole o link e clique em **Buscar dados**.
+   - Só **link manual** (você digita nome e capa): Epic, itch.io, PlayStation, Xbox, outras páginas da Nintendo e "Outro link".
    - Marque **Principal** no link que o ícone do cartão do jogo deve abrir.
    - **Formato da capa:** **Larga** (imagem horizontal, como a da Steam) ou **Ícone** (imagem quadrada, como a de apps de celular, que aparece com um fundo desfocado).
    - Se a busca falhar (a loja pode estar fora do ar ou ter mudado o site), nada se perde: preencha o nome, o link e a capa à mão. Salvar o jogo nunca depende da loja.
-   - O mesmo jogo cadastrado por lojas diferentes gera só um aviso de nome parecido. Para ter um jogo só, adicione a outra loja como link no jogo que já existe: juntar dois jogos não é possível, porque apagar um jogo apaga os votos dele.
+   - O mesmo jogo cadastrado por lojas diferentes gera só um aviso de nome parecido: ao digitar um nome que já existe (ignorando maiúsculas, acentos e espaços extras), o painel avisa embaixo do campo e pede confirmação antes de salvar, com ou sem link e em qualquer loja. O aviso não impede o cadastro, porque nomes iguais podem ser legítimos. Para ter um jogo só, adicione a outra loja como link no jogo que já existe: juntar dois jogos não é possível, porque apagar um jogo apaga os votos dele.
 4. Revise as categorias e os jogos de cada uma. Enquanto a edição for rascunho, o site mostra que a votação ainda não começou, **sem os jogos**.
 5. Em **Visão geral**, clique em **Abrir votação** e confira o site.
 

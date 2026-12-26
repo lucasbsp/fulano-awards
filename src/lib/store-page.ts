@@ -23,9 +23,14 @@ export type StorePageResult =
 
 const LANGUAGE: Partial<Record<StoreId, string>> = {
   gog: "en-US",
-  nintendo: "en-US",
   google_play: "pt-BR",
 };
+
+/** Idioma da requisição: por loja, e na Nintendo pelo caminho (/pt-br/ ou /us/). */
+function languageFor(store: StoreId, url: URL): string {
+  if (store === "nintendo") return /^\/pt-br\//i.test(url.pathname) ? "pt-BR" : "en-US";
+  return LANGUAGE[store] ?? "en-US";
+}
 
 /** Devolve a URL se for https, sem credenciais, porta padrão e host permitido para a loja. */
 function allowedUrl(value: string, store: StoreId): URL | null {
@@ -92,7 +97,7 @@ export async function fetchStorePage(
         credentials: "omit",
         headers: {
           Accept: "text/html",
-          "Accept-Language": LANGUAGE[store] ?? "en-US",
+          "Accept-Language": languageFor(store, current),
           "User-Agent": USER_AGENT,
         },
       });

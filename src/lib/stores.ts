@@ -50,7 +50,7 @@ function tidy(value: string): string | null {
 }
 
 const GOG_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?game\/([a-z0-9_]+)\/?$/i;
-const NINTENDO_US_PATH = /^\/us\/store\/products\/([a-z0-9-]+)\/?$/i;
+const NINTENDO_PATH = /^\/(us|pt-br)\/store\/products\/([a-z0-9-]+)\/?$/i;
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
 const APPLE_ID_PATH = /\/id(\d+)(?:[/?]|$)/;
 const APPLE_IMAGE_HOST = /^is\d+-ssl\.mzstatic\.com$/;
@@ -95,16 +95,21 @@ export const STORES: Record<StoreId, StoreDef> = {
     matchHost: (host) => NINTENDO_HOST.test(host),
     parseId: (url) =>
       url.hostname === "www.nintendo.com"
-        ? (NINTENDO_US_PATH.exec(url.pathname)?.[1].toLowerCase() ?? null)
+        ? (NINTENDO_PATH.exec(url.pathname)?.[2].toLowerCase() ?? null)
         : null,
-    canonicalUrl: (_url, id) => `https://www.nintendo.com/us/store/products/${id}/`,
+    canonicalUrl: (url, id) => {
+      const locale = NINTENDO_PATH.exec(url.pathname)?.[1].toLowerCase() ?? "us";
+      return `https://www.nintendo.com/${locale}/store/products/${id}/`;
+    },
     pageHosts: ["www.nintendo.com"],
     isImageHost: (host) => host === "assets.nintendo.com",
     cleanTitle: (raw) =>
       tidy(
         raw
           .replace(/\s+-\s+Nintendo Official Site$/i, "")
-          .replace(/\s+for Nintendo Switch(\s*2)?$/i, ""),
+          .replace(/\s+-\s+Site Oficial da Nintendo para Brasil$/i, "")
+          .replace(/\s+for Nintendo Switch(\s*2)?$/i, "")
+          .replace(/\s+para Nintendo Switch(\s*2)?$/i, ""),
       ),
     defaultCoverStyle: "wide",
   },

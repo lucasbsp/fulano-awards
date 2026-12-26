@@ -68,6 +68,7 @@ export function GameCover({
         height={215}
         sizes={sizes}
         loading={loading}
+        referrerPolicy="no-referrer"
         onError={() => setFailedSrc(src)}
         onLoad={reportSize}
         className={cn("aspect-[460/215] w-full bg-muted object-cover", className, imgClassName)}
@@ -86,6 +87,7 @@ export function GameCover({
         fill
         sizes={sizes}
         loading={loading}
+        referrerPolicy="no-referrer"
         className={cn(
           "scale-125 object-cover brightness-75",
           size === "sm" ? "blur-[6px]" : "blur-xl",
@@ -99,6 +101,7 @@ export function GameCover({
           fill
           sizes={sizes}
           loading={loading}
+          referrerPolicy="no-referrer"
           onError={() => setFailedSrc(src)}
           onLoad={reportSize}
           className={cn("rounded-[18%] object-contain shadow-lg", imgClassName)}

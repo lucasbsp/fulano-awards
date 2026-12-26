@@ -5,6 +5,7 @@ import { categories, categoryGames, editions, gameLinks, games } from "@/db/sche
 import type { StoreSuggestion } from "@/lib/store-lookup";
 import { createTestDb } from "@/test/db";
 import {
+  findGameByName,
   lookupGameLink,
   quickAddGame,
   removeGameFromCategory,
@@ -516,5 +517,46 @@ describe("lookupGameLink", () => {
     mocks.readStoreLink.mockResolvedValue(read({ name: "portal 2" }));
     const result = await lookupGameLink(LINK);
     expect(result).toMatchObject({ ok: true, data: { duplicate: null, sameName: { name: "PORTAL 2" } } });
+  });
+});
+
+describe("findGameByName", () => {
+  async function insertGame(name: string) {
+    const [row] = await db
+      .insert(games)
+      .values({ name, imageUrl: "https://exemplo.com/a.png" })
+      .returning({ id: games.id });
+    return row.id;
+  }
+
+  it("acha o mesmo nome com caixa, acentos e espaços diferentes, sem rede", async () => {
+    const id = await insertGame("ARK: Survival Ascended");
+    const result = await findGameByName("  ark:   survival ascended ");
+    expect(result).toEqual({ ok: true, data: { id, name: "ARK: Survival Ascended" } });
+    expect(mocks.requireAdmin).toHaveBeenCalled();
+    const accent = await insertGame("Pokémon Café");
+    expect(await findGameByName("POKEMON CAFE")).toMatchObject({ ok: true, data: { id: accent } });
+  });
+
+  it("nome vazio ou outro nome: null", async () => {
+    await insertGame("Portal 2");
+    expect(await findGameByName("")).toEqual({ ok: true, data: null });
+    expect(await findGameByName("   ")).toEqual({ ok: true, data: null });
+    expect(await findGameByName("Portal 3")).toEqual({ ok: true, data: null });
+  });
+
+  it("exclui o próprio jogo na edição, mas acha outro de mesmo nome", async () => {
+    const first = await insertGame("Portal 2");
+    expect(await findGameByName("portal 2", first)).toEqual({ ok: true, data: null });
+    const second = await insertGame("Portal 2");
+    expect(await findGameByName("Portal 2", first)).toEqual({
+      ok: true,
+      data: { id: second, name: "Portal 2" },
+    });
+  });
+
+  it("entrada inválida não lança", async () => {
+    expect(await findGameByName("x".repeat(121))).toEqual({ ok: true, data: null });
+    expect(await findGameByName("Portal 2", -1)).toEqual({ ok: true, data: null });
   });
 });

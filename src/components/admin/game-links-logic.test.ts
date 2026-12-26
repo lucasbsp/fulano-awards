@@ -122,8 +122,8 @@ describe("linkInfo", () => {
     expect(info.staticNotice).toContain("não tem leitura automática");
   });
 
-  it("Nintendo fora dos EUA mostra aviso manual, não 'não reconhecido'", () => {
-    const info = linkInfo("https://www.nintendo.com/pt-br/Jogos/jogo");
+  it("Nintendo fora de /store/products/ mostra aviso manual, não 'não reconhecido'", () => {
+    const info = linkInfo("https://www.nintendo.com/pt-br/games/detail/jogo/");
     expect(info.canLookup).toBe(false);
     expect(info.staticNotice).toContain("Nintendo");
     expect(info.staticNotice).not.toContain("não reconhecido");
@@ -135,8 +135,11 @@ describe("linkInfo", () => {
     expect(info.staticNotice).toBe("Formato de link não reconhecido; ele será salvo sem leitura.");
   });
 
-  it("Nintendo dos EUA tem leitura", () => {
+  it("Nintendo dos EUA e do Brasil têm leitura", () => {
     expect(linkInfo("https://www.nintendo.com/us/store/products/jogo-switch/").canLookup).toBe(true);
+    const br = linkInfo("https://www.nintendo.com/pt-br/store/products/jogo-switch/");
+    expect(br.canLookup).toBe(true);
+    expect(br.staticNotice).toBeNull();
   });
 });
 

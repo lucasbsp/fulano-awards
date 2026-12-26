@@ -60,6 +60,17 @@ describe("fetchStorePage", () => {
     );
   });
 
+  it("Nintendo: idioma pelo caminho (pt-BR no /pt-br/, en-US no /us/)", async () => {
+    const lang = (fetcher: ReturnType<typeof vi.fn<typeof fetch>>) =>
+      (fetcher.mock.calls[0][1]?.headers as Record<string, string>)["Accept-Language"];
+    const br = vi.fn<typeof fetch>(async () => html("<head></head>"));
+    await fetchStorePage("https://www.nintendo.com/pt-br/store/products/x-switch/", "nintendo", br);
+    expect(lang(br)).toBe("pt-BR");
+    const us = vi.fn<typeof fetch>(async () => html("<head></head>"));
+    await fetchStorePage("https://www.nintendo.com/us/store/products/x-switch/", "nintendo", us);
+    expect(lang(us)).toBe("en-US");
+  });
+
   it("segue redirecionamento permitido, inclusive relativo", async () => {
     const fetcher = vi
       .fn<typeof fetch>()

@@ -31,12 +31,27 @@ describe("parseStoreLink: detecção e identificadores", () => {
     );
   });
 
-  it("Nintendo EUA é automática; outras páginas Nintendo são manuais", () => {
+  it("Nintendo EUA e Brasil são automáticas; outras páginas Nintendo são manuais", () => {
     const us = ok("https://www.nintendo.com/us/store/products/hades-switch/");
     expect(us).toMatchObject({ store: "nintendo", externalId: "hades-switch", automatic: true });
-    const br = ok("https://www.nintendo.com/pt-br/Jogos/Nintendo-Switch/Hades-1234.html");
-    expect(br).toMatchObject({ store: "nintendo", externalId: null, automatic: false });
-    expect(br.notice).toBe("unrecognized");
+    const br = ok("https://www.nintendo.com/PT-BR/store/products/Hades-Switch");
+    expect(br).toMatchObject({ store: "nintendo", externalId: "hades-switch", automatic: true });
+    expect(STORES.nintendo.canonicalUrl?.(new URL(br.url), "hades-switch")).toBe(
+      "https://www.nintendo.com/pt-br/store/products/hades-switch/",
+    );
+    expect(STORES.nintendo.canonicalUrl?.(new URL(us.url), "hades-switch")).toBe(
+      "https://www.nintendo.com/us/store/products/hades-switch/",
+    );
+    for (const manual of [
+      "https://www.nintendo.com/pt-br/games/detail/hades-switch/",
+      "https://www.nintendo.com/pt-br/",
+      "https://www.nintendo.com/es-mx/store/products/hades-switch/",
+      "https://www.nintendo.com/pt-br/Jogos/Nintendo-Switch/Hades-1234.html",
+    ]) {
+      const link = ok(manual);
+      expect(link).toMatchObject({ store: "nintendo", externalId: null, automatic: false });
+      expect(link.notice).toBe("unrecognized");
+    }
     expect(ok("https://www.nintendo.co.jp/switch/index.html").store).toBe("nintendo");
     expect(ok("https://store.nintendo.co.uk/en_gb/x").store).toBe("nintendo");
   });
@@ -162,6 +177,14 @@ describe("cleanTitle", () => {
     expect(clean("Mario Kart World for Nintendo Switch 2 - Nintendo Official Site")).toBe(
       "Mario Kart World",
     );
+    expect(
+      clean("Mario Kart™ 8 Deluxe para Nintendo Switch - Site Oficial da Nintendo para Brasil"),
+    ).toBe("Mario Kart™ 8 Deluxe");
+    expect(
+      clean(
+        "The Legend of Zelda: Ocarina of Time – Nintendo Switch 2 Exclusive - Site Oficial da Nintendo para Brasil",
+      ),
+    ).toBe("The Legend of Zelda: Ocarina of Time – Nintendo Switch 2 Exclusive");
   });
 
   it("junta espaços e corta em 120 caracteres", () => {

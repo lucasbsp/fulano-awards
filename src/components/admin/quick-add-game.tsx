@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useRef, useState } from "react";
 import { toast } from "sonner";
-import { lookupGameLink, quickAddGame } from "@/actions/admin/games";
+import { findGameByName, lookupGameLink, quickAddGame } from "@/actions/admin/games";
 import { Field, FieldError } from "@/components/admin/field";
 import { toastFormError, useClearableErrors } from "@/components/admin/form-errors";
 import { GameCoverField } from "@/components/admin/game-cover-field";
@@ -17,8 +17,23 @@ import {
   steamAppIdOf,
   type LinkSuggestion,
 } from "@/components/admin/game-links-logic";
+import {
+  type NameCheck,
+  type NameMatch,
+  nameWarning,
+  needsNameCheck,
+  visibleSameName,
+} from "@/components/admin/game-name-logic";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MAX_COVER_BYTES } from "@/lib/cover";
@@ -225,9 +240,32 @@ function Confirm({
     {},
   );
   const { errors, clear } = useClearableErrors(state);
-  const sameName = notice?.sameName ?? null;
+  const [nameCheck, setNameCheck] = useState<NameCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  /** Dados aguardando a confirmação de que já existe jogo com este nome. */
+  const [toConfirm, setToConfirm] = useState<{ formData: FormData; match: NameMatch } | null>(null);
+  // Respostas de checagens antigas (o nome mudou no meio do caminho) são ignoradas.
+  const latestCheck = useRef(0);
+
+  /** Procura outro jogo com este nome. Nunca lança: qualquer falha segue sem aviso. */
+  async function checkName(value: string): Promise<NameCheck | null> {
+    if (!needsNameCheck(nameCheck, value)) return nameCheck;
+    const request = ++latestCheck.current;
+    try {
+      const result = await findGameByName(value);
+      if (!result.ok) return null;
+      const next = { name: value, match: result.data };
+      if (request === latestCheck.current) setNameCheck(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }
+  // Um só aviso: o da checagem por nome ou, até ela vir, o da leitura da loja.
+  const sameName = visibleSameName(nameWarning(nameCheck, name), notice?.sameName ?? null, name);
 
   return (
+    <>
     <form
       aria-label="Confirmar cadastro"
       className="flex flex-col gap-4 border-t pt-4"
@@ -243,7 +281,13 @@ function Confirm({
           return;
         }
         setFileError(null);
-        startTransition(() => formAction(formData));
+        void (async () => {
+          setChecking(true);
+          const match = nameWarning(await checkName(name), name);
+          setChecking(false);
+          if (match) setToConfirm({ formData, match });
+          else startTransition(() => formAction(formData));
+        })();
       }}
     >
       <input type="hidden" name="linkUrl" value={url} />
@@ -251,14 +295,6 @@ function Confirm({
 
       <div role="status" aria-live="polite" className="flex flex-col gap-1 text-sm">
         {notice?.text && <p className={cn(noticeTone[notice.tone])}>{notice.text}</p>}
-        {sameName && (
-          <p className="text-muted-foreground">
-            Já existe um jogo com este nome:{" "}
-            <Link href={`/admin/jogos/${sameName.id}`} className="text-primary underline">
-              {sameName.name}
-            </Link>
-          </p>
-        )}
       </div>
 
       <Field
@@ -275,10 +311,21 @@ function Confirm({
             setName(event.target.value);
             clear("name");
           }}
+          onBlur={() => void checkName(name)}
           maxLength={120}
           className="h-11"
         />
       </Field>
+      <div role="status" aria-live="polite" className="-mt-2.5 text-sm">
+        {sameName && (
+          <p className="text-muted-foreground">
+            Já existe um jogo com este nome:{" "}
+            <Link href={`/admin/jogos/${sameName.id}`} className="text-primary underline">
+              {sameName.name}
+            </Link>
+          </p>
+        )}
+      </div>
 
       <GameCoverField
         suggestions={suggestion ? [suggestion] : []}
@@ -326,7 +373,7 @@ function Confirm({
 
       <FieldError message={errors["link-0"] ?? (state.ok ? undefined : state.message)} />
       <div className="flex flex-wrap gap-2.5">
-        <Button type="submit" size="xl" className="px-7 font-black" disabled={pending}>
+        <Button type="submit" size="xl" className="px-7 font-black" disabled={pending || checking}>
           {pending ? "Cadastrando..." : "Cadastrar"}
         </Button>
         <Button type="button" variant="outline" size="xl" onClick={onReset} disabled={pending}>
@@ -334,5 +381,35 @@ function Confirm({
         </Button>
       </div>
     </form>
+
+    <Dialog open={toConfirm !== null} onOpenChange={(open) => !open && setToConfirm(null)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Já existe um jogo com este nome</DialogTitle>
+          <DialogDescription>
+            Há outro jogo chamado “{toConfirm?.match.name}”. Cadastrar mesmo assim?{" "}
+            {toConfirm && (
+              <Link href={`/admin/jogos/${toConfirm.match.id}`} className="text-primary underline">
+                Ver o jogo existente
+              </Link>
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setToConfirm(null)}>
+            Cancelar
+          </Button>
+          <Button
+            onClick={() => {
+              if (toConfirm) startTransition(() => formAction(toConfirm.formData));
+              setToConfirm(null);
+            }}
+          >
+            Cadastrar mesmo assim
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

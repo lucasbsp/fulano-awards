@@ -114,10 +114,10 @@ export function linkInfo(url: string): LinkInfo {
   };
 }
 
-/** Nintendo fora dos EUA não tem leitura: é "manual", não "formato não reconhecido". */
+/** Nintendo fora das páginas /store/products/ (EUA e Brasil) não tem leitura: é "manual". */
 function unrecognizedText(store: StoreId): string {
   if (store === "nintendo") {
-    return "A Nintendo só tem leitura automática na loja dos EUA. O link será salvo do mesmo jeito.";
+    return "A Nintendo só tem leitura automática nas lojas dos EUA e do Brasil (páginas /store/products/). O link será salvo do mesmo jeito.";
   }
   return "Formato de link não reconhecido; ele será salvo sem leitura.";
 }

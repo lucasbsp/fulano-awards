@@ -377,6 +377,46 @@ export async function saveGame(_prev: FormState, formData: FormData): Promise<Fo
   redirect("/admin/jogos");
 }
 
+/** Nome sem caixa, acento e com espaços internos reduzidos a um. */
+function comparableName(name: string): string {
+  return normalizeText(name).replace(/\s+/g, " ");
+}
+
+/** Outro jogo (diferente de `excludeGameId`) com o mesmo nome. Sem rede. */
+async function findSameName(
+  db: Db,
+  name: string,
+  excludeGameId?: number,
+): Promise<{ id: number; name: string } | null> {
+  const wanted = comparableName(name);
+  if (wanted === "") return null;
+  const all = await db.select({ id: games.id, name: games.name }).from(games);
+  return (
+    all.find((game) => game.id !== excludeGameId && comparableName(game.name) === wanted) ?? null
+  );
+}
+
+/**
+ * Aviso por nome, independente de link e de loja: procura outro jogo com o mesmo
+ * nome (ignora caixa, acentos e espaços extras). Só avisa; nunca bloqueia o cadastro.
+ */
+export async function findGameByName(
+  name: string,
+  excludeGameId?: number,
+): Promise<ActionResult<{ id: number; name: string } | null>> {
+  await requireAdmin("/admin/jogos");
+  const input = z
+    .object({ name: z.string().max(120), excludeGameId: z.number().int().positive().optional() })
+    .safeParse({ name, excludeGameId });
+  if (!input.success) return { ok: true, data: null };
+  try {
+    const db = await getDb();
+    return { ok: true, data: await findSameName(db, input.data.name, input.data.excludeGameId) };
+  } catch {
+    return { ok: true, data: null };
+  }
+}
+
 /**
  * Primeira etapa do cadastro rápido, versão para qualquer loja: lê o link e sugere
  * nome e capa, sem gravar nada. Só devolve erro para link inválido; qualquer falha
@@ -429,13 +469,9 @@ export async function lookupGameLink(
     return { ok: true, data: { ...base, notice: "unavailable" } };
   }
 
-  let sameName: GameLinkLookupDTO["sameName"] = null;
-  if (read.name) {
-    const wanted = normalizeText(read.name);
-    const all = await db.select({ id: games.id, name: games.name }).from(games);
-    sameName =
-      all.find((game) => game.id !== excludeGameId && normalizeText(game.name) === wanted) ?? null;
-  }
+  const sameName: GameLinkLookupDTO["sameName"] = read.name
+    ? await findSameName(db, read.name, excludeGameId)
+    : null;
 
   return {
     ok: true,

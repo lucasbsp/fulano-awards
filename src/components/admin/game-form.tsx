@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { toast } from "sonner";
-import { saveGame } from "@/actions/admin/games";
+import { findGameByName, saveGame } from "@/actions/admin/games";
 import { Field, FieldError } from "@/components/admin/field";
 import { toastFormError, useClearableErrors } from "@/components/admin/form-errors";
 import { deletedVotesWarning } from "@/components/admin/format";
@@ -16,6 +16,12 @@ import {
   steamAppIdOf,
   suggestedNames,
 } from "@/components/admin/game-links-logic";
+import {
+  type NameCheck,
+  type NameMatch,
+  nameWarning,
+  needsNameCheck,
+} from "@/components/admin/game-name-logic";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -84,7 +90,29 @@ function GameFields({ categories, game }: Props) {
   const [selected, setSelected] = useState<number[]>(game?.categoryIds ?? []);
   const [fileError, setFileError] = useState<string | null>(null);
   /** Dados aguardando a confirmação de que votos serão apagados. */
-  const [toConfirm, setToConfirm] = useState<FormData | null>(null);
+  const [toConfirm, setToConfirm] = useState<{ formData: FormData; match: NameMatch | null } | null>(
+    null,
+  );
+  const [nameCheck, setNameCheck] = useState<NameCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  // Respostas de checagens antigas (o nome mudou no meio do caminho) são ignoradas.
+  const latestCheck = useRef(0);
+
+  /** Procura outro jogo com este nome. Nunca lança: qualquer falha segue sem aviso. */
+  async function checkName(value: string): Promise<NameCheck | null> {
+    if (!needsNameCheck(nameCheck, value)) return nameCheck;
+    const request = ++latestCheck.current;
+    try {
+      const result = await findGameByName(value, game?.id);
+      if (!result.ok) return null;
+      const next = { name: value, match: result.data };
+      if (request === latestCheck.current) setNameCheck(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }
+  const warning = nameWarning(nameCheck, name, game?.id);
 
   const suggestions = collectSuggestions(links.state, links.lookups);
   const names = suggestedNames(suggestions);
@@ -132,8 +160,13 @@ function GameFields({ categories, game }: Props) {
             return;
           }
           setFileError(null);
-          if (lostVotes > 0) setToConfirm(formData);
-          else send(formData);
+          void (async () => {
+            setChecking(true);
+            const match = nameWarning(await checkName(name), name, game?.id);
+            setChecking(false);
+            if (lostVotes > 0 || match) setToConfirm({ formData, match });
+            else send(formData);
+          })();
         }}
       >
         {game && <input type="hidden" name="id" value={game.id} />}
@@ -147,6 +180,7 @@ function GameFields({ categories, game }: Props) {
               setName(event.target.value);
               clear("name");
             }}
+            onBlur={() => void checkName(name)}
             maxLength={120}
             required
             aria-describedby="game-name-notes"
@@ -157,6 +191,14 @@ function GameFields({ categories, game }: Props) {
           {autoFilled && name === autoFilled.name && (
             <p className="text-emerald-400">
               Preenchido com o nome lido {autoFilled.storeName ? `de ${autoFilled.storeName}` : "da loja"}. Pode editar.
+            </p>
+          )}
+          {warning && (
+            <p className="text-muted-foreground">
+              Já existe um jogo com este nome:{" "}
+              <Link href={`/admin/jogos/${warning.id}`} className="text-primary underline">
+                {warning.name}
+              </Link>
             </p>
           )}
           {otherNames.map((item) => (
@@ -255,7 +297,7 @@ function GameFields({ categories, game }: Props) {
             type="submit"
             size="xl"
             className="max-sm:min-h-11 max-sm:flex-1"
-            disabled={pending || duplicate}
+            disabled={pending || checking || duplicate}
           >
             {pending ? "Salvando..." : "Salvar"}
           </Button>
@@ -277,9 +319,27 @@ function GameFields({ categories, game }: Props) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remover o jogo de categorias?</DialogTitle>
-            <DialogDescription>
-              {deletedVotesWarning(lostVotes)}
+            <DialogTitle>
+              {toConfirm?.match && lostVotes > 0
+                ? "Confirmar antes de salvar"
+                : toConfirm?.match
+                  ? "Já existe um jogo com este nome"
+                  : "Remover o jogo de categorias?"}
+            </DialogTitle>
+            <DialogDescription render={<div className="flex flex-col gap-2" />}>
+              {toConfirm?.match && (
+                <p>
+                  Há outro jogo chamado “{toConfirm.match.name}”.{" "}
+                  {lostVotes > 0 ? "Salvar mesmo assim?" : "Cadastrar mesmo assim?"}{" "}
+                  <Link
+                    href={`/admin/jogos/${toConfirm.match.id}`}
+                    className="text-primary underline"
+                  >
+                    Ver o jogo existente
+                  </Link>
+                </p>
+              )}
+              {lostVotes > 0 && <p>{deletedVotesWarning(lostVotes)}</p>}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -287,13 +347,17 @@ function GameFields({ categories, game }: Props) {
               Cancelar
             </Button>
             <Button
-              variant="destructive"
+              variant={lostVotes > 0 ? "destructive" : "default"}
               onClick={() => {
-                if (toConfirm) send(toConfirm);
+                if (toConfirm) send(toConfirm.formData);
                 setToConfirm(null);
               }}
             >
-              Salvar e apagar votos
+              {lostVotes > 0
+                ? "Salvar e apagar votos"
+                : isNew
+                  ? "Cadastrar mesmo assim"
+                  : "Salvar mesmo assim"}
             </Button>
           </DialogFooter>
         </DialogContent>
