@@ -127,11 +127,11 @@ export function GameLinksField({ links, errors, onEdit }: Props) {
               : null;
 
         return (
-          <div key={row.key} className="flex flex-col gap-2 rounded-lg border bg-background/40 p-3">
-            <div className="flex items-center gap-2">
+          <div key={row.key} className="relative flex flex-col gap-2 rounded-lg border bg-background/40 p-3">
+            <div className="flex gap-2 max-sm:flex-col max-sm:items-start sm:items-center">
               <span
                 className={cn(
-                  "shrink-0 rounded-full px-2.5 py-1 text-[0.8125rem] font-semibold",
+                  "shrink-0 rounded-full px-2.5 py-1 text-[0.8125rem] font-semibold max-sm:my-2",
                   info.badge.known
                     ? "bg-secondary text-secondary-foreground"
                     : "border border-dashed border-muted-foreground/60 text-muted-foreground",
@@ -158,7 +158,7 @@ export function GameLinksField({ links, errors, onEdit }: Props) {
                   links.setUrl(row.key, event.target.value);
                   onEdit?.();
                 }}
-                className="min-w-0 flex-1 max-sm:h-11"
+                className="min-w-0 max-sm:h-11 max-sm:w-full sm:flex-1"
               />
             </div>
 
@@ -179,24 +179,27 @@ export function GameLinksField({ links, errors, onEdit }: Props) {
               <Button
                 type="button"
                 variant="outline"
-                className="max-sm:min-h-11"
+                className="max-sm:order-first max-sm:min-h-11 max-sm:w-full"
                 disabled={!info.canLookup || loading}
                 onClick={() => void links.search(row.key)}
               >
                 {loading ? "Buscando..." : "Buscar dados"}
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-muted-foreground max-sm:min-h-11"
-                aria-label={`Remover o link ${index + 1}`}
-                onClick={() => {
-                  links.remove(row.key);
-                  onEdit?.();
-                }}
-              >
-                Remover
-              </Button>
+              {/* Uma linha só e vazia não tem o que remover. */}
+              {(state.rows.length > 1 || row.url !== "") && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-muted-foreground max-sm:absolute max-sm:top-3 max-sm:right-3 max-sm:min-h-11"
+                  aria-label={`Remover o link ${index + 1}`}
+                  onClick={() => {
+                    links.remove(row.key);
+                    onEdit?.();
+                  }}
+                >
+                  Remover
+                </Button>
+              )}
             </div>
 
             <div id={noticeId} role="status" aria-live="polite" className="flex flex-col gap-1 text-sm">
@@ -230,7 +233,7 @@ export function GameLinksField({ links, errors, onEdit }: Props) {
       <Button
         type="button"
         variant="outline"
-        className="self-start border-dashed max-sm:min-h-11"
+        className="border-dashed max-sm:min-h-11 max-sm:w-full sm:self-start"
         disabled={!canAddLink(state)}
         onClick={() => {
           links.add();

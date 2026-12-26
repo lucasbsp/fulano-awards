@@ -219,6 +219,8 @@ export function CategorySection({
                   sizes="330px"
                   className="absolute inset-0 size-full aspect-auto"
                   imgClassName={imageClass}
+                  // O ícone fica inteiro acima do botão "Ver os indicados".
+                  iconBoxClassName="top-2 bottom-16"
                 />
               ) : thumbUrl ? (
                 <Image

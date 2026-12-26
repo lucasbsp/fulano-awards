@@ -147,7 +147,7 @@ function QuickAdd({ categories, onReset }: { categories: Category[]; onReset: ()
           <Input
             id="quick-link"
             type="url"
-            placeholder="Link do jogo na Steam, GOG, Nintendo, Google Play ou App Store"
+            placeholder="Cole o link do jogo"
             maxLength={500}
             value={url}
             onChange={(event) => {
@@ -157,11 +157,15 @@ function QuickAdd({ categories, onReset }: { categories: Category[]; onReset: ()
               setError(undefined);
             }}
             aria-invalid={error !== undefined}
-            aria-describedby={error ? "quick-link-error" : undefined}
+            aria-describedby={error ? "quick-link-hint quick-link-error" : "quick-link-hint"}
             className="h-11"
           />
         </div>
-        <Button type="submit" variant="secondary" size="xl" className="px-5" disabled={searching}>
+        {/* No celular fica entre o campo e o botão; no computador, abaixo da linha. */}
+        <p id="quick-link-hint" className="basis-full text-[0.8125rem] text-muted-foreground sm:order-last">
+          Steam, GOG, Nintendo, Google Play ou App Store.
+        </p>
+        <Button type="submit" variant="secondary" size="xl" className="px-5 max-sm:w-full" disabled={searching}>
           {searching ? "Buscando..." : "Buscar"}
         </Button>
         {searching && (
@@ -169,6 +173,7 @@ function QuickAdd({ categories, onReset }: { categories: Category[]; onReset: ()
             type="button"
             variant="outline"
             size="xl"
+            className="max-sm:w-full"
             onClick={() => fillByHand(url.trim(), null)}
           >
             Preencher à mão

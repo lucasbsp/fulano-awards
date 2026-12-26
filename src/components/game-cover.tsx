@@ -18,6 +18,8 @@ type Props = {
   className?: string;
   /** Classes da imagem (nas duas camadas, no modo "icon"). */
   imgClassName?: string;
+  /** Classes da caixa do ícone (modo "icon"), para reposicioná-lo. */
+  iconBoxClassName?: string;
   /** Chamada quando a imagem principal carrega, com o tamanho natural (usada na prévia do admin). */
   onImageLoad?: (size: { width: number; height: number }) => void;
 };
@@ -31,6 +33,7 @@ export function GameCover({
   loading,
   className,
   imgClassName,
+  iconBoxClassName,
   onImageLoad,
 }: Props) {
   // A falha vale para o `src` em que ocorreu; trocar o `src` tenta de novo.
@@ -94,7 +97,12 @@ export function GameCover({
           imgClassName,
         )}
       />
-      <div className="absolute inset-y-[11%] left-1/2 aspect-square -translate-x-1/2">
+      <div
+        className={cn(
+          "absolute inset-y-[11%] left-1/2 aspect-square -translate-x-1/2",
+          iconBoxClassName,
+        )}
+      >
         <Image
           src={src}
           alt={alt}
