@@ -21,7 +21,7 @@ export const DEFAULT_PRIVACY_TEXT = `Este é um site de votação nos melhores j
 
 - Não vendemos os seus dados nem usamos para publicidade.
 - O site depende de serviços de terceiros: Google (login), Vercel (hospedagem e imagens) e Neon (banco de dados).
-- Algumas imagens vêm de outros servidores, como as capas da Steam. Esses servidores recebem o endereço IP de quem visita.
+- Algumas imagens vêm de outros servidores, como as capas das lojas de jogos (Steam, GOG, Nintendo, Google Play e App Store). Esses servidores recebem o endereço IP de quem visita.
 
 ## Como apagar os seus dados
 

@@ -8,6 +8,28 @@ As versões seguem o padrão `MAIOR.MENOR.CORREÇÃO`:
 
 Cada versão é uma tag no GitHub (`v1.0.0`). Para usar uma versão específica: `git clone --branch v1.0.0 https://github.com/lucasbsp/fulano-awards.git`
 
+## 1.4.0 — 25 de dezembro de 2026
+
+Funcionalidade nova, **sem efeito até você usar**: os jogos que você já cadastrou continuam iguais, com o link da Steam como link principal. O banco se atualiza sozinho na publicação (a migration 0010 só acrescenta uma tabela e uma coluna e copia os links da Steam), e os dados existentes continuam.
+
+**Várias lojas por jogo**
+- Cada jogo aceita vários links: Steam, GOG, Nintendo EUA, Google Play, App Store, Epic, itch.io, PlayStation, Xbox e "Outro link". Um deles é o principal (marcado como **Principal**), e é o que o ícone no cartão do jogo abre.
+- **Leitura opcional de nome e capa** para Steam, GOG, Nintendo EUA, Google Play e App Store: cole o link e clique em **Buscar dados**. Nas outras lojas (e na Nintendo Brasil) o cadastro é manual. Se a leitura falhar, você preenche nome, link e capa à mão: salvar um jogo nunca depende da loja.
+- O cadastro rápido agora funciona com o link de qualquer uma dessas lojas. O mesmo jogo cadastrado por lojas diferentes gera só um aviso de nome parecido (juntar jogos não é possível, porque apagar um jogo apaga os votos dele).
+- **Capa em ícone:** para jogos com imagem quadrada (como os de celular), escolha o formato **Ícone** e a capa aparece sobre um fundo desfocado, sem cortes.
+- O texto padrão da política de privacidade cita as novas lojas.
+
+**Outras melhorias**
+- Os formulários de Identidade visual e Privacidade mostram um aviso quando há erro ao salvar.
+- Os avisos (toasts) aparecem centralizados na tela.
+- O guia de publicação explica que o nome `fulano-awards` é só uma sugestão.
+
+**Para quem tem um fork**
+- O banco se atualiza sozinho na publicação de produção, sem ação sua.
+- Quem personalizou o texto da política de privacidade deve acrescentar as novas lojas (GOG, Nintendo, Google Play e App Store) ao próprio texto: o texto padrão só muda para quem nunca o salvou.
+- As colunas `steam_url` e `steam_app_id` da tabela de jogos serão removidas numa versão futura. Não as use em código próprio: leia os links pela tabela `game_links`.
+- Prévias de outras branches na Vercel usam o banco de produção e quebram a página de jogos até a produção ser atualizada.
+
 ## 1.3.0 — 20 de dezembro de 2026
 
 Funcionalidade nova, **sem efeito até você usar**: quem atualiza e não muda nada continua com os resultados públicos assim que a votação encerra, como antes. O banco se atualiza sozinho na publicação (a mudança só acrescenta duas colunas e duas regras de consistência), e os dados existentes continuam.

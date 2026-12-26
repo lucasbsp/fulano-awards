@@ -7,7 +7,7 @@ Votação de jogos por categoria. Caseiro, grátis, sem manutenção, 100% PT-BR
 - 1 voto por categoria, que pode ser trocado ou retirado enquanto a votação estiver `open`.
 - Resultados (total de votos e %) só para admin até a votação ser `closed`; depois são públicos, a menos que o admin os oculte ou agende a publicação (`hide_results`/`results_at`). Empatados são todos vencedores.
 - Admin (e-mails em `ADMIN_EMAILS`): CRUD de edições, categorias e jogos; muda status; exporta CSV.
-- Categorias do jogo são opcionais (0 ou mais); sem categoria na edição ativa ele não aparece na home, nos resultados nem no CSV. Link da Steam é opcional.
+- Categorias do jogo são opcionais (0 ou mais); sem categoria na edição ativa ele não aparece na home, nos resultados nem no CSV. Links de lojas são opcionais (ver "Lojas dos jogos").
 - Identidade visual (admin): título, cor primária e logotipo do site; cor e banner por edição (em Edições); cor e imagem por categoria. Campo vazio (nulo) = visual padrão.
 - Política de privacidade (admin): e-mail de contato e texto próprios; nenhum e-mail fica no código.
 - UI mostra só a edição ativa. Status `draft` (padrão): público vê "A votação ainda não começou". Sem edição ativa, a home anuncia a próxima.
@@ -100,6 +100,13 @@ Tipos: `ActionResult<T> = {ok:true,data:T} | {ok:false,error:"unauthenticated"|"
 - Lista de jogos: busca por nome e filtro por categoria (ou sem categoria) no navegador.
 
 - Identidade: `saveIdentity(prev,fd)` (`siteName, primaryColor, logo*`) e `resetIdentity()` (zera só o site e apaga o logotipo enviado), depois `refresh()`. A página mostra prévia ao vivo (computador/celular) da edição ativa, somente leitura; cor e banner da edição só se editam no diálogo de edição da Visão geral. Edições recebem `accentColor, bannerColor, banner*`; categorias, `color, image*, banner*` (com miniatura de prévia na aba Aparência).
+
+## Lojas dos jogos (1.4.0)
+- Tabela `game_links(id, gameId FK cascade, store, url https, externalId?, sortOrder, createdAt)` (migration 0010): Steam, GOG, Nintendo EUA, Google Play, App Store, Epic, itch.io, PlayStation, Xbox e "Outro link". `sortOrder 0` é o link principal (o ícone do card o abre). Único (store, externalId); links manuais não têm `externalId`. `games.coverStyle` (`wide`|`icon`, padrão `wide`): no `icon` a capa quadrada aparece sobre um fundo desfocado.
+- A migration só acrescenta e copia os links Steam atuais. `games.steam_url` e `games.steam_app_id` continuam existindo e sendo gravadas, mas **toda leitura usa `game_links`**; serão removidas numa versão futura.
+- Leitura opcional de nome e capa (só no botão Buscar do admin): Steam pela API da loja; GOG, Google Play e Nintendo EUA pelas tags `og:title`/`og:image` da página; App Store pela API oficial iTunes Lookup. As demais lojas são só link manual. **Salvar um jogo nunca acessa a rede**; se a leitura falhar, o admin preenche nome, link e capa à mão.
+- Limitações e riscos: a leitura das páginas pode quebrar se a loja mudar o site (o cadastro manual continua funcionando); Nintendo Brasil não tem leitura automática; o mesmo jogo cadastrado por lojas diferentes gera só um aviso de nome parecido, porque juntar jogos não é suportado (apagar um jogo apaga os votos dele).
+- Imagens: `images.unoptimized` está ativo, então `remotePatterns` em `next.config.ts` serve de documentação/preparação; a proteção real é a validação da capa ao gravar e `safeImageSrc` na leitura.
 
 ## Identidade visual
 - Leitura: `getSiteSettings` (React `cache`, `await connection()`, padrão se falhar) no layout, sempre em `<Suspense>`; título da aba em `generateMetadata`. O formulário usa `getStoredSiteSettings` (falha aparece como erro, para não salvar padrão por cima). Sem `use cache`.
