@@ -1,0 +1,1 @@
+ALTER TABLE "editions" ADD COLUMN "live_reveal_ids" jsonb;

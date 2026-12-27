@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   configuredResultsMode,
+  preselectedResultsMode,
   reopenResultsWarning,
   resultsState,
 } from "./admin-results";
@@ -23,6 +24,16 @@ describe("painel: publicação dos resultados", () => {
     expect(
       configuredResultsMode({ hideResults: true, resultsAt: "2026-12-01T00:00:00.000Z" }, now),
     ).toBe("publish");
+  });
+
+  it("opção marcada: ocultos se nada foi escolhido", () => {
+    const none = { hideResults: false, resultsAt: null, closesAt: null };
+    expect(preselectedResultsMode(none, now)).toBe("hidden");
+    // Com encerramento agendado, "publicar ao encerrar" foi uma escolha.
+    expect(preselectedResultsMode({ ...none, closesAt: later }, now)).toBe("publish");
+    expect(preselectedResultsMode({ ...none, hideResults: true, resultsAt: later }, now)).toBe(
+      "schedule",
+    );
   });
 
   it("aviso de reabrir só com publicação pendente", () => {

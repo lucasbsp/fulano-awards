@@ -12,7 +12,7 @@ const statusLabels: Record<VotingStatus, string> = {
   closed: "Votação encerrada",
 };
 
-const trophy =
+export const trophy =
   "M-14-22h28v6h10v6c0 9-6 14-12 15-2 5-5 8-9 9v8h9v8h-24v-8h9v-8c-4-1-7-4-9-9-6-1-12-6-12-15v-6h10z";
 const star = "M0-20l5 15 15 5-15 5-5 15-5-15-15-5 15-5z";
 
@@ -208,6 +208,8 @@ type NoticeProps = {
   voted: number;
   skipped: number;
   total: number;
+  /** Revelação ao vivo em andamento. */
+  live: boolean;
 };
 
 function progressText({
@@ -238,7 +240,7 @@ export function NoticeBox({ children }: { children: ReactNode }) {
 
 /** Caixa dourada de aviso e a linha de progresso abaixo do hero. */
 export function AwardsNotice(props: NoticeProps) {
-  const closed = props.status === "closed" ? closedNotice(props.edition) : null;
+  const closed = props.status === "closed" ? closedNotice(props.edition, props.live) : null;
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 py-8">

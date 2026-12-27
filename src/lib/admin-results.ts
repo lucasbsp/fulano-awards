@@ -25,6 +25,18 @@ export const resultsStateLabels: Record<ResultsState, string> = {
   hidden: "Resultados ocultos",
 };
 
+/**
+ * Opção que já vem marcada na janela de abrir ou encerrar a votação. Sem ocultação
+ * nem encerramento agendado, nada foi escolhido ainda: manter os resultados ocultos.
+ */
+export function preselectedResultsMode(
+  edition: ResultsFields & { closesAt: string | null },
+  now: Date,
+): ResultsMode {
+  if (!edition.hideResults && !edition.closesAt) return "hidden";
+  return configuredResultsMode(edition, now);
+}
+
 /** Opção que representa o que está configurado (data vencida = públicos ao encerrar). */
 export function configuredResultsMode(edition: ResultsFields, now: Date): ResultsMode {
   if (!edition.hideResults) return "publish";
@@ -48,5 +60,5 @@ export function reopenResultsWarning(
   const removed = edition.resultsAt
     ? `A publicação agendada dos resultados (${shortDate(edition.resultsAt, now)}) será removida.`
     : "A opção de manter os resultados ocultos será removida.";
-  return `${removed} Ao encerrar de novo, os resultados serão publicados automaticamente. Você pode mudar isso no diálogo de encerrar.`;
+  return `${removed} Se você definir um novo prazo, os resultados serão publicados quando ele vencer. Encerrando à mão, você escolhe na hora.`;
 }

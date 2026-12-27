@@ -65,8 +65,8 @@ describe("getResultsForViewer", () => {
     expect(result).toMatchObject({ locked: true, reason: "hidden" });
     expect(result).not.toHaveProperty("categories");
     expect(JSON.stringify(result)).not.toContain("Jogo A");
-    // Uma única consulta: a da edição (getActiveEdition). Categorias e votos não foram lidos.
-    expect(select).toHaveBeenCalledTimes(1);
+    // Só a edição (getActiveEdition) e a revelação ao vivo. Categorias e votos não foram lidos.
+    expect(select).toHaveBeenCalledTimes(2);
   });
 
   it("ocultos com data futura: reason scheduled, também sem consultar votos", async () => {
@@ -77,7 +77,7 @@ describe("getResultsForViewer", () => {
     expect(result).toMatchObject({ locked: true, reason: "scheduled" });
     if (!result?.locked) throw new Error("esperava bloqueio");
     expect(result.edition.resultsAt).not.toBeNull();
-    expect(select).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenCalledTimes(2);
   });
 
   it("votação não encerrada: reason not-closed", async () => {

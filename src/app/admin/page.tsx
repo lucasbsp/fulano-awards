@@ -1,4 +1,5 @@
-import { CalendarClockIcon, DownloadIcon } from "lucide-react";
+import { CalendarClockIcon, DownloadIcon, PresentationIcon } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { setVotingStatus } from "@/actions/admin/editions";
 import { AutoRefresh } from "@/components/admin/auto-refresh";
@@ -26,7 +27,8 @@ import {
 } from "@/lib/countdown";
 import { requireAdmin } from "@/lib/dal";
 import { editionTitle } from "@/lib/edition-title";
-import { getResultsAsAdmin, listEditions, type EditionListItem } from "@/lib/queries";
+import { getLiveRevealAsAdmin,
+  getResultsAsAdmin, listEditions, type EditionListItem } from "@/lib/queries";
 import type { VotingStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +66,11 @@ export default function AdminPage() {
 
 async function Overview() {
   await requireAdmin("/admin");
-  const [editions, results] = await Promise.all([listEditions(), getResultsAsAdmin()]);
+  const [editions, results, live] = await Promise.all([
+    listEditions(),
+    getResultsAsAdmin(),
+    getLiveRevealAsAdmin(),
+  ]);
   const edition = editions.find((item) => item.isActive);
   // Gerado no servidor (não no cliente) para evitar divergência de hidratação.
   const generatedAt = new Date();
@@ -133,6 +139,7 @@ async function Overview() {
         name={name}
         results={results}
         generatedAt={formatGeneratedAtLong(generatedAt)}
+        live={live}
       />
 
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 max-sm:grid-cols-3 max-sm:gap-2.5">
@@ -158,8 +165,11 @@ function VotingCard({
   name,
   results,
   generatedAt,
+  live,
 }: {
   edition: EditionListItem;
+  /** Revelação ao vivo em andamento. */
+  live: Awaited<ReturnType<typeof getLiveRevealAsAdmin>>;
   /** Nome e ano da edição ativa. */
   name: string;
   generatedAt: string;
@@ -188,11 +198,18 @@ function VotingCard({
               {resultsStateLabels[resultsState(edition)]}
             </span>
           )}
+          {live && (
+            <span className="rounded-full bg-primary px-3 py-1 text-sm font-bold text-primary-foreground">
+              Revelação ao vivo: {live.revealed} de {live.total}
+            </span>
+          )}
         </div>
         <p className="mt-1.5 text-muted-foreground">
-          {status === "closed" && !edition.resultsPublic
-            ? "Sem novos votos. Os resultados só aparecem para admins."
-            : help}
+          {live
+            ? "Sem novos votos. O público vê só os vencedores já revelados."
+            : status === "closed" && !edition.resultsPublic
+              ? "Sem novos votos. Os resultados só aparecem para admins."
+              : help}
         </p>
         {summary && (
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 max-sm:flex-col max-sm:items-start max-sm:gap-x-0">
@@ -262,7 +279,21 @@ function VotingCard({
             )}
           />
         )}
-        {status === "closed" && <ResultsActions key="results" edition={edition} />}
+        {status === "closed" && <ResultsActions key="results" edition={edition} live={live !== null} />}
+        {status === "closed" && (
+          <Link
+            key="ceremony"
+            href="/cerimonia"
+            className={buttonVariants({
+              variant: "outline",
+              size: "xl",
+              className: "max-sm:min-h-11 max-sm:w-full",
+            })}
+          >
+            <PresentationIcon aria-hidden />
+            Modo cerimônia
+          </Link>
+        )}
       </div>
     </section>
   );

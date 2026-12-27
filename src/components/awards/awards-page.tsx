@@ -72,9 +72,10 @@ type Props = {
   viewer: ViewerDTO;
   siteName: string;
   about: AboutSettingsDTO | null;
+  live: boolean;
 };
 
-export function AwardsPage({ catalog, viewer, siteName, about }: Props) {
+export function AwardsPage({ catalog, viewer, siteName, about, live }: Props) {
   const router = useRouter();
   const categories = catalog?.categories ?? [];
 
@@ -255,6 +256,7 @@ export function AwardsPage({ catalog, viewer, siteName, about }: Props) {
       <AwardsHero edition={edition} />
       <AboutIntro about={about} />
       <AwardsNotice
+        live={live}
         edition={edition}
         status={edition.votingStatus}
         signedIn={viewer.signedIn}

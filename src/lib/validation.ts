@@ -194,6 +194,9 @@ export const categoryOrderSchema = z
   .max(500)
   .refine((ids) => new Set(ids).size === ids.length, { error: "Há categorias repetidas." });
 
+/** Categorias já reveladas na cerimônia (pode vir vazia). */
+export const revealedIdsSchema = z.array(idSchema).max(500);
+
 export const editionSchema = z.object({
   id: optionalId,
   name: requiredName,

@@ -14,6 +14,11 @@ export function isUndefinedTable(error: unknown): boolean {
   return sqlState(error) === "42P01";
 }
 
+/** Coluna inexistente: falta aplicar uma migration. */
+export function isUndefinedColumn(error: unknown): boolean {
+  return sqlState(error) === "42703";
+}
+
 export function isUniqueViolation(error: unknown): boolean {
   return sqlState(error) === "23505";
 }

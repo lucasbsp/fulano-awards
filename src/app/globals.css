@@ -97,6 +97,23 @@
   }
 }
 
+/* Modo cerimônia: confete e pulso do suspense. */
+@keyframes ceremony-fall {
+  from {
+    transform: translateY(-40px) rotate(0);
+  }
+  to {
+    transform: translateY(110vh) rotate(720deg);
+  }
+}
+
+@keyframes ceremony-pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+}
+
 /*
  * Botão de abrir/recolher sobre a miniatura. Fora de @layer pelo mesmo motivo do
  * .awards-button. A sombra substitui o anel do <Button> (também é box-shadow),

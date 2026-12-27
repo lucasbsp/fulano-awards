@@ -23,10 +23,14 @@ import {
 } from "@/lib/about";
 import { normalizeHex } from "@/lib/colors";
 import { effectiveStatusSql, resultsPublicSql, serverNowSql } from "@/lib/edition-status";
-import { isUndefinedTable } from "@/lib/db-errors";
+import { isUndefinedColumn, isUndefinedTable } from "@/lib/db-errors";
+import { liveResults, type LiveResults } from "@/lib/live-reveal";
+import { buildCeremony, type CeremonyCategory } from "@/lib/ceremony";
+import { editionTitle } from "@/lib/edition-title";
 import { safeImageSrc } from "@/lib/image-input";
 import { DEFAULT_SITE_NAME } from "@/lib/site";
 import type { StoreId } from "@/lib/stores";
+import { winnerIds } from "@/lib/winners";
 import type {
   AboutLinkDTO,
   AboutSettingsDTO,
@@ -676,6 +680,48 @@ export type ResultsData = {
 };
 
 /**
+ * Coluna da revelação ao vivo, lida à parte: num banco sem a migration o site
+ * continua abrindo.
+ */
+async function readLiveReveal(editionId: number): Promise<number[] | number | null> {
+  const db = await getDb();
+  try {
+    const [row] = await db
+      .select({ ids: editions.liveRevealIds })
+      .from(editions)
+      .where(eq(editions.id, editionId));
+    return row?.ids ?? null;
+  } catch (error) {
+    if (isUndefinedColumn(error)) return null;
+    throw error;
+  }
+}
+
+/** Categorias já liberadas pela revelação ao vivo; `null` = não há. */
+async function readLiveRevealIds(editionId: number): Promise<number[] | null> {
+  const stored = await readLiveReveal(editionId);
+  return Array.isArray(stored) ? stored : null;
+}
+
+/** Há cerimônia ao vivo para o público: encerrada, não publicada e com revelação em andamento. */
+export async function isLiveRevealActive(edition: EditionInfo | null): Promise<boolean> {
+  await connection();
+  if (!edition || edition.votingStatus !== "closed" || edition.resultsPublic) return false;
+  return (await readLiveRevealIds(edition.id)) !== null;
+}
+
+/** "X de N" da revelação em andamento, para o painel. SÓ para chamar depois de requireAdmin. */
+export async function getLiveRevealAsAdmin(): Promise<{ revealed: number; total: number } | null> {
+  await connection();
+  const edition = await getActiveEdition();
+  if (!edition || edition.votingStatus !== "closed" || edition.resultsPublic) return null;
+  const ids = await readLiveRevealIds(edition.id);
+  if (ids === null) return null;
+  const { categories: revealed, total } = liveResults(await loadCategories(edition.id), ids);
+  return { revealed: revealed.length, total };
+}
+
+/**
  * Resultado de `getResultsForViewer`. Com `locked: true` a consulta de votos NÃO
  * foi executada: só vem a edição, para a tela montar a mensagem.
  *   "not-closed": a votação não foi encerrada (edition.votingStatus "draft" ou "open");
@@ -684,7 +730,8 @@ export type ResultsData = {
  */
 export type ViewerResults =
   | ({ locked: false } & ResultsData)
-  | { locked: true; reason: "not-closed" | "scheduled" | "hidden"; edition: EditionInfo };
+  | { locked: true; reason: "not-closed" | "scheduled" | "hidden"; edition: EditionInfo }
+  | { locked: true; reason: "live"; edition: EditionInfo; live: LiveResults };
 
 /**
  * Resultados da edição ativa para quem está vendo a página. A decisão de mostrar
@@ -697,6 +744,11 @@ export async function getResultsForViewer(isAdmin: boolean): Promise<ViewerResul
   const edition = await getActiveEdition();
   if (!edition) return null;
   if (!isAdmin && !edition.resultsPublic) {
+    const ids = edition.votingStatus === "closed" ? await readLiveRevealIds(edition.id) : null;
+    if (ids !== null) {
+      const live = liveResults(await loadCategories(edition.id), ids);
+      return { locked: true, reason: "live", edition, live };
+    }
     const reason =
       edition.votingStatus !== "closed" ? "not-closed" : edition.resultsAt ? "scheduled" : "hidden";
     return { locked: true, reason, edition };
@@ -715,6 +767,59 @@ export async function getResultsAsAdmin(): Promise<ResultsData | null> {
   return buildResults(edition);
 }
 
+export type CeremonyData = {
+  title: string;
+  year: number;
+  accentColor: string | null;
+  resultsPublic: boolean;
+  resultsAt: string | null;
+  serverNow: string;
+  categories: CeremonyCategory[];
+  /** Nomes das categorias sem voto, que ficam de fora. */
+  skipped: string[];
+  /** Quantas já estão liberadas no site; `null` = sem revelação ao vivo. */
+  liveRevealed: number | null;
+  /** Última interrupção que esta tela viu (ver startLiveReveal). */
+  liveStamp: number | null;
+};
+
+/**
+ * Modo cerimônia da edição ativa, só com a votação encerrada (`null` caso
+ * contrário). Ignora a publicação dos resultados: SÓ para chamar depois de
+ * requireAdmin.
+ */
+export async function getCeremonyAsAdmin(): Promise<CeremonyData | null> {
+  await connection();
+  const edition = await getActiveEdition();
+  if (!edition || edition.votingStatus !== "closed") return null;
+
+  const db = await getDb();
+  // Lida só aqui: um banco sem a migration quebra apenas esta tela.
+  const [[row], list, live] = await Promise.all([
+    db
+      .select({ ceremonyOrder: editions.ceremonyOrder })
+      .from(editions)
+      .where(eq(editions.id, edition.id)),
+    loadCategories(edition.id),
+    readLiveReveal(edition.id),
+  ]);
+
+  return {
+    title: editionTitle(edition.name, edition.year),
+    year: edition.year,
+    accentColor: edition.accentColor,
+    resultsPublic: edition.resultsPublic,
+    resultsAt: edition.resultsAt,
+    serverNow: edition.serverNow,
+    ...buildCeremony(list, row?.ceremonyOrder),
+    liveRevealed:
+      Array.isArray(live) && !edition.resultsPublic
+        ? liveResults(list, live).categories.length
+        : null,
+    liveStamp: typeof live === "number" ? live : null,
+  };
+}
+
 /**
  * Jogos sem voto aparecem e empatados no topo são todos vencedores. Não verifica
  * permissão: use getResultsForViewer ou getResultsAsAdmin.
@@ -726,10 +831,7 @@ async function buildResults(edition: EditionInfo): Promise<ResultsData> {
     edition,
     categories: list.map((category) => {
       const total = category.voteCount;
-      const top = Math.max(
-        0,
-        ...category.nominees.map((nominee) => nominee.voteCount),
-      );
+      const winners = winnerIds(category.nominees);
       return {
         categoryId: category.id,
         name: category.name,
@@ -742,7 +844,7 @@ async function buildResults(edition: EditionInfo): Promise<ResultsData> {
             coverStyle: nominee.coverStyle,
             votes: nominee.voteCount,
             percent: total > 0 ? (nominee.voteCount / total) * 100 : 0,
-            isWinner: top > 0 && nominee.voteCount === top,
+            isWinner: winners.has(nominee.id),
           }))
           .sort(
             (a, b) =>

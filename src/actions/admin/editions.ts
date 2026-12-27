@@ -1,12 +1,14 @@
 "use server";
 
 import { and, eq, ne } from "drizzle-orm";
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { refresh } from "next/cache";
 import { getDb } from "@/db";
 import { categories, editions } from "@/db/schema";
 import { requireAdmin } from "@/lib/dal";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { effectiveStatusSql, serverNowSql } from "@/lib/edition-status";
+import { interruptedReveal } from "@/lib/live-reveal-sql";
 import { planSchedule } from "@/lib/results-schedule";
 import { formatBrasilia } from "@/lib/schedule";
 import { deleteStoredImage, resolveImage } from "@/lib/storage";
@@ -154,6 +156,7 @@ export async function activateEdition(id: number): Promise<ActionResult<null>> {
       closesAt: null,
       hideResults: false,
       resultsAt: null,
+      liveRevealIds: interruptedReveal,
     })
     .where(eq(editions.id, edition.id));
 
@@ -247,7 +250,11 @@ export async function setVotingStatus(
   }
 
   // Fechar não mexe em opens_at; abrir e rascunho o limpam (já não valem).
-  let changes: Partial<typeof editions.$inferInsert> = { votingStatus: parsedStatus.data };
+  // Qualquer mudança de status à mão encerra a revelação ao vivo.
+  let changes: PgUpdateSetSource<typeof editions> = {
+    votingStatus: parsedStatus.data,
+    liveRevealIds: interruptedReveal,
+  };
   if (parsedStatus.data === "closed") {
     const choice = resultsChoiceSchema.safeParse(options?.results ?? { mode: "publish" });
     if (!choice.success) {
@@ -462,6 +469,8 @@ export async function saveResultsPublication(
       votingStatus: "closed",
       hideResults: choice.data.mode !== "publish",
       resultsAt,
+      // Publicar, ocultar ou agendar pelo painel encerra a revelação ao vivo.
+      liveRevealIds: interruptedReveal,
       // `undefined` é ignorado pelo Drizzle.
       countdownMode: choice.data.mode === "schedule" ? countdown.data : undefined,
     })

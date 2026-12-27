@@ -80,3 +80,18 @@ describe("previewNotice", () => {
     expect(previewNotice(published)).toBeNull();
   });
 });
+
+describe("revelação ao vivo", () => {
+  const closed = {
+    votingStatus: "closed" as const,
+    resultsPublic: false,
+    resultsAt: null,
+    serverNow: "2026-12-26T00:00:00.000Z",
+  };
+
+  it("mostra as abas e o aviso com link para o público", () => {
+    expect(showResultsTabs(closed, false)).toBe(false);
+    expect(showResultsTabs(closed, false, true)).toBe(true);
+    expect(closedNotice(closed, true)).toMatchObject({ link: true });
+  });
+});

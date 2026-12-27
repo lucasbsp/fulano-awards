@@ -2,7 +2,13 @@ import { Suspense } from "react";
 import { AwardsPage } from "@/components/awards/awards-page";
 import { AwardsSkeleton } from "@/components/awards/awards-skeleton";
 import { getViewer } from "@/lib/dal";
-import { getActiveCatalog, getMyVotes, getPublicAbout, getSiteSettings } from "@/lib/queries";
+import {
+  getActiveCatalog,
+  getMyVotes,
+  getPublicAbout,
+  getSiteSettings,
+  isLiveRevealActive,
+} from "@/lib/queries";
 import type { ViewerDTO } from "@/lib/types";
 
 export default function Home() {
@@ -34,5 +40,15 @@ async function HomeContent() {
       }
     : { signedIn: false };
 
-  return <AwardsPage catalog={catalog} viewer={viewer} siteName={siteName} about={about} />;
+  const live = await isLiveRevealActive(catalog?.edition ?? null);
+
+  return (
+    <AwardsPage
+      catalog={catalog}
+      viewer={viewer}
+      siteName={siteName}
+      about={about}
+      live={live}
+    />
+  );
 }

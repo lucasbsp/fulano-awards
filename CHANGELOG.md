@@ -8,6 +8,22 @@ As versões seguem o padrão `MAIOR.MENOR.CORREÇÃO`:
 
 Cada versão é uma tag no GitHub (`v1.0.0`). Para usar uma versão específica: `git clone --branch v1.0.0 https://github.com/lucasbsp/fulano-awards.git`
 
+## 1.5.0 — 27 de dezembro de 2026
+
+Funcionalidade nova para a noite da premiação. O banco se atualiza sozinho na publicação (as migrations 0011 e 0012 só acrescentam duas colunas), e os dados existentes continuam. **Uma mudança de padrão:** nas janelas de abrir e de encerrar a votação, **Manter os resultados ocultos** agora vem marcado. Se você quer publicar os resultados ao encerrar, escolha essa opção na janela.
+
+**Modo cerimônia**
+- Com a votação encerrada, o botão **Modo cerimônia** do painel abre uma tela cheia que revela os vencedores categoria por categoria: indicados, suspense e vencedor, com confete e sons.
+- Você define a ordem das categorias (arrastando ou pelas setas) e avança pelo botão, pelo teclado ou por um passador de slides. Há controle de volume.
+- No fim, um resumo com a capa e a categoria de cada vencedor, com a última categoria em destaque.
+
+**Resultados ao vivo (opcional, desligado por padrão)**
+- Marque **Liberar no site durante a apresentação** e cada vencedor aparece em **Resultados** no momento em que é revelado, sem número de votos. Ao chegar ao resumo, todos os resultados são publicados.
+- A página de resultados se atualiza sozinha enquanto a cerimônia não termina.
+
+**Outras melhorias**
+- Arrastar para reordenar categorias usa o mesmo comportamento no painel e na cerimônia.
+
 ## 1.4.0 — 25 de dezembro de 2026
 
 Funcionalidade nova, **sem efeito até você usar**: os jogos que você já cadastrou continuam iguais, com o link da Steam como link principal. O banco se atualiza sozinho na publicação (a migration 0010 só acrescenta uma tabela e uma coluna e copia os links da Steam), e os dados existentes continuam.

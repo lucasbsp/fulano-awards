@@ -7,7 +7,7 @@ import { Brand } from "@/components/header/brand";
 import { HeaderTabs } from "@/components/header/header-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getViewer, type SessionUser } from "@/lib/dal";
-import { getActiveEdition, getSiteSettings } from "@/lib/queries";
+import { getActiveEdition, getSiteSettings, isLiveRevealActive } from "@/lib/queries";
 import { showResultsTabs } from "@/lib/results-view";
 
 export function SiteHeader() {
@@ -43,8 +43,13 @@ async function HeaderContent() {
     getSiteSettings(),
   ]);
 
-  // Abas com os resultados públicos; o admin as vê já no encerramento.
-  if (showResultsTabs(edition, viewer?.isAdmin ?? false)) {
+  const live = await isLiveRevealActive(edition).catch((error: unknown) => {
+    console.error(error);
+    return false;
+  });
+
+  // Abas com os resultados públicos ou ao vivo; o admin as vê já no encerramento.
+  if (showResultsTabs(edition, viewer?.isAdmin ?? false, live)) {
     return (
       <div className="flex min-h-18 flex-wrap items-center gap-x-8 px-4 sm:px-8">
         <Brand className="min-h-18 flex-1 sm:flex-none" />

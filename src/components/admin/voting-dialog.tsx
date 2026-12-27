@@ -28,7 +28,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { configuredResultsMode, shortDate } from "@/lib/admin-results";
+import { preselectedResultsMode, shortDate } from "@/lib/admin-results";
 import type { ResultsMode, ScheduleResolution } from "@/lib/results-schedule";
 import { type CountdownMode, toBrasiliaLocal } from "@/lib/schedule";
 import type { ScheduleConflict, VotingStatus } from "@/lib/types";
@@ -149,7 +149,7 @@ function VotingForm({
     // Data já vencida num rascunho continua visível, para a pessoa corrigir.
     !closing && edition.hideResults && edition.resultsAt
       ? "schedule"
-      : configuredResultsMode(edition, now),
+      : preselectedResultsMode(edition, now),
   );
   const [resultsAt, setResultsAt] = useState(toLocal(edition.resultsAt));
   const [countdownMode, setCountdownMode] = useState(edition.countdownMode);

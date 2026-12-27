@@ -6,6 +6,7 @@ Um site para a sua turma ou comunidade votar nos melhores jogos por categoria.
 - Para votar, entra com a conta Google. É um voto por categoria, que pode ser trocado até o encerramento.
 - Quem administra cadastra tudo pelo próprio site, abre e encerra a votação e baixa o resultado em planilha.
 - Os resultados ficam públicos quando a votação é encerrada, ou quando você decidir: dá para ocultar os resultados ou agendar a publicação deles.
+- Modo cerimônia para a noite da premiação: os vencedores são revelados um a um na tela, e o site pode acompanhar ao vivo.
 
 "Fulano Awards" é só o nome inicial: você troca o título, as cores e as imagens.
 

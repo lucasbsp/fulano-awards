@@ -154,6 +154,14 @@ export const editions = pgTable(
      */
     hideResults: boolean("hide_results").notNull().default(false),
     resultsAt: timestamp("results_at", { withTimezone: true }),
+    /** Ordem de revelação no modo cerimônia (ids de categorias); nulo = ordem da página. */
+    ceremonyOrder: jsonb("ceremony_order").$type<number[]>(),
+    /**
+     * Revelação ao vivo: ids de categorias já liberadas ao público, na ordem em que
+     * saíram. [] = ao vivo, nada revelado ainda. Nulo ou um número (marca de
+     * interrupção, ver src/lib/live-reveal-sql.ts) = sem revelação ao vivo.
+     */
+    liveRevealIds: jsonb("live_reveal_ids").$type<number[] | number>(),
     /** Contagem regressiva na tela: nenhuma, faixa ou caixa. */
     countdownMode: text("countdown_mode").$type<"none" | "banner" | "box">().notNull().default("banner"),
     createdAt: createdAt(),

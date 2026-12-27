@@ -9,15 +9,26 @@ type ResultsEdition = Pick<
   "votingStatus" | "resultsPublic" | "resultsAt" | "serverNow"
 >;
 
-/** Abas "Indicados/Resultados" do cabeçalho: o admin as vê já no encerramento. */
-export function showResultsTabs(edition: ResultsEdition | null, isAdmin: boolean): boolean {
+/**
+ * Abas "Indicados/Resultados" do cabeçalho: o admin as vê já no encerramento; o
+ * público, com os resultados publicados ou durante a revelação ao vivo (`live`).
+ */
+export function showResultsTabs(
+  edition: ResultsEdition | null,
+  isAdmin: boolean,
+  live = false,
+): boolean {
   if (!edition) return false;
-  return edition.resultsPublic || (isAdmin && edition.votingStatus === "closed");
+  return edition.resultsPublic || live || (isAdmin && edition.votingStatus === "closed");
 }
 
 /** Aviso da home com a votação encerrada; `link` = mostrar "Ver os resultados". */
-export function closedNotice(edition: ResultsEdition): { text: string; link: boolean } {
+export function closedNotice(
+  edition: ResultsEdition,
+  live = false,
+): { text: string; link: boolean } {
   if (edition.resultsPublic) return { text: "A votação foi encerrada.", link: true };
+  if (live) return { text: "Cerimônia ao vivo: os vencedores estão sendo revelados.", link: true };
   // Com data marcada, a contagem (ou a linha da data) no banner já diz quando saem.
   const text = edition.resultsAt
     ? "A votação foi encerrada."

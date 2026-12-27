@@ -130,6 +130,19 @@ Tipos: `ActionResult<T> = {ok:true,data:T} | {ok:false,error:"unauthenticated"|"
 - `GET /api/admin/export`: não admin → 403. Colunas `Edição;Ano;Categoria;Jogo;Votos;Percentual` (`Ano` = ano da edição); BOM, `;`, CRLF, decimal com vírgula, proteger contra fórmulas (células começando com = + - @); `Cache-Control: no-store`; attachment `<slug-do-nome-da-edição>-<ano>-resultados.csv` (sem repetir o ano se o nome já termina com ele). Link com `<a>`, não `<Link>`.
 - Prévia na Visão geral (com edição ativa): "Visualizar planilha" abre um diálogo com as mesmas linhas e o mesmo nome do arquivo (`buildResultsGroups` e `resultsFileName` em `src/lib/csv.ts`), o total de linhas e "Baixar CSV". Os valores aparecem como no dado, sem o apóstrofo contra fórmulas. Cabeçalho fixo; numeração de linha só visual; borda mais forte entre categorias; só a área da tabela rola. Abrir o diálogo chama `router.refresh()`. Rascunho e votação aberta mostram uma nota de prévia/parcial; encerrada não. Sem indicados, uma mensagem substitui a tabela.
 
+## Modo cerimônia
+- `/cerimonia`: fora de `/admin` (sem cabeçalhos; `HideOnAdmin` também a cobre), `requireAdmin` na página, `instant = false`, noindex. Só a edição ativa com status efetivo `closed`; senão redireciona para `/admin`. Independe da publicação dos resultados.
+- `editions.ceremony_order jsonb` (migration 0011, nulo = ordem da página), lido só por `getCeremonyAsAdmin`. `saveCeremonyOrder(ids)`: subconjunto das categorias da edição ativa, um único UPDATE; não toca em `categories.sort_order`. Categorias fora da ordem salva vão para o começo.
+- O navegador recebe só quem venceu (sem contagens) e os indicados na ordem da página. Categoria sem voto fica de fora. Regra de vencedor em `src/lib/winners.ts` (a mesma dos resultados); ordem, cenas e teclas em `src/lib/ceremony.ts`.
+- Componentes em `src/components/ceremony/`. Sons por Web Audio (sem arquivos), disparados no clique ou tecla; confete e pulso em `globals.css`, desligados com `prefers-reduced-motion`.
+
+### Revelação ao vivo
+- `editions.live_reveal_ids jsonb` (migration 0012): nulo = sem revelação; `[]` = ao vivo sem nada revelado; a ordem é a de revelação. Vale só com a edição ativa encerrada e os resultados não públicos.
+- Ações (`requireAdmin`): `startLiveReveal(stamp)` (grava `[]` sem apagar; recusa se houve interrupção depois do preparo), `revealLive(ids)` (união atômica num UPDATE, idempotente; não recomeça se o painel zerou) e `finishLiveReveal` (publica tudo e zera). O cliente (`use-live-reveal.ts`) enfileira as chamadas e sempre manda o acumulado.
+- Interrompem a revelação (a lista vira um número, a marca da interrupção; `src/lib/live-reveal-sql.ts`): qualquer `setVotingStatus`, `saveResultsPublication` e `activateEdition`.
+- Público: `getResultsForViewer` devolve `reason: "live"` com apenas os vencedores das reveladas (`src/lib/live-reveal.ts`), sem contagens. `/resultados` faz `router.refresh()` com a aba visível: a cada 5 s ao vivo; a cada 15 s, por até 1 h desde a última volta à aba, com a votação encerrada e os resultados ocultos ou agendados. A home e o cabeçalho não se atualizam.
+- A coluna é lida em consultas à parte e sua falta é tolerada: sem a migration o site abre, mas as ações de status, publicação e ativação, a criação de edição e a revelação ao vivo falham.
+
 ## Contrato UI ↔ dados (`src/lib/types.ts`)
 ```ts
 export type VotingStatus = "draft" | "open" | "closed";

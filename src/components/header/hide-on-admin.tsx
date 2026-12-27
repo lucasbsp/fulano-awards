@@ -2,9 +2,13 @@
 
 import { usePathname } from "next/navigation";
 
-/** O admin tem cabeçalho próprio: o do site não aparece lá. Usar dentro de <Suspense>. */
+/**
+ * O admin tem cabeçalho próprio e a cerimônia é tela cheia: o cabeçalho e o
+ * rodapé do site não aparecem neles. Usar dentro de <Suspense>.
+ */
 export function HideOnAdmin({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const admin = pathname === "/admin" || pathname.startsWith("/admin/");
-  return admin ? null : children;
+  const hidden =
+    pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/cerimonia";
+  return hidden ? null : children;
 }

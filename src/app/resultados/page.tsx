@@ -4,6 +4,8 @@ import { CtaLink } from "@/components/about/about-parts";
 import { NoticeBox } from "@/components/awards/awards-hero";
 import { Countdown } from "@/components/awards/countdown";
 import { CategoryResults } from "@/components/results/category-results";
+import { LiveRefresh } from "@/components/results/live-refresh";
+import { LiveCeremony } from "@/components/results/live-results";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getViewer } from "@/lib/dal";
@@ -13,6 +15,12 @@ import { lockedMessage, previewNotice } from "@/lib/results-view";
 import type { EditionDTO } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Resultados" };
+
+// Cada atualização é uma execução na Vercel e consultas no Neon. Ao vivo o atraso
+// aparece; na espera (que pode durar dias) ela é mais lenta e tem prazo.
+const LIVE_INTERVAL = 5_000;
+const WAITING_INTERVAL = 15_000;
+const WAITING_LIMIT = 60 * 60_000;
 
 export default function ResultsPage() {
   return (
@@ -32,7 +40,28 @@ async function ResultsContent() {
   const results = await getResultsForViewer(isAdmin);
   if (!results) return <p>Nenhuma edição ativa.</p>;
 
-  if (results.locked) return <Locked reason={results.reason} edition={results.edition} />;
+  if (results.locked && results.reason === "live") {
+    return (
+      <>
+        <LiveRefresh interval={LIVE_INTERVAL} />
+        <p className="text-muted-foreground max-sm:text-center">
+          {editionTitle(results.edition.name, results.edition.year)}
+        </p>
+        <LiveCeremony live={results.live} />
+      </>
+    );
+  }
+  if (results.locked) {
+    return (
+      <>
+        {/* Encerrada: a cerimônia ou a publicação podem começar a qualquer momento. */}
+        {results.reason !== "not-closed" && (
+          <LiveRefresh interval={WAITING_INTERVAL} limit={WAITING_LIMIT} />
+        )}
+        <Locked reason={results.reason} edition={results.edition} />
+      </>
+    );
+  }
 
   const about = await getPublicAbout();
   const preview = previewNotice(results.edition);

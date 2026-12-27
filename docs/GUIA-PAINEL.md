@@ -72,13 +72,13 @@ Na última hora a contagem fica vermelha com o texto "Últimos minutos para vota
 - **Definir um novo prazo:** informe a nova data e hora de encerramento.
 - **Reabrir sem prazo:** a votação fica aberta até você clicar em **Encerrar votação**.
 
-Se os resultados estavam ocultos ou com data para sair, o painel avisa antes: reabrir **remove** essa escolha, e a votação volta ao normal (os resultados são publicados ao encerrar).
+Se os resultados estavam ocultos ou com data para sair, o painel avisa antes: reabrir **remove** essa escolha. Se você definir um novo prazo, os resultados são publicados quando ele vencer; para ocultá-los, altere o agendamento.
 
 **O agendamento de abertura e encerramento é limpo** quando você encerra a votação à mão, volta a rascunho ou ativa uma edição de novo (ela sempre volta como Rascunho). Se precisar, agende outra vez.
 
 ## Ocultar ou agendar a publicação dos resultados
 
-Encerrar a votação e mostrar os resultados podem ser momentos diferentes. Isso serve, por exemplo, para revelar os vencedores em uma live. Se você não mexer em nada, continua como sempre: os resultados aparecem assim que a votação encerra.
+Encerrar a votação e mostrar os resultados podem ser momentos diferentes. Isso serve, por exemplo, para revelar os vencedores em uma live. Na janela de abrir ou encerrar a votação, **Manter os resultados ocultos** já vem marcado, a não ser que você tenha salvo outra escolha.
 
 **Ao encerrar.** A janela de **Encerrar votação** tem três opções em **Publicação dos resultados**:
 
@@ -108,6 +108,45 @@ Na janela, o botão de baixo acompanha a opção marcada: **Publicar resultados 
 Para o público, a data da publicação dos resultados só aparece depois que a votação encerra.
 
 **Reabrir a votação** apaga a data marcada e a opção de ocultar os resultados. **Voltar a rascunho** e **Ativar** a edição de novo também apagam.
+
+## Modo cerimônia (noite da premiação)
+
+Com a votação encerrada, o botão **Modo cerimônia**, em **Visão geral**, abre uma tela cheia que revela os vencedores um a um, para projetar na TV ou compartilhar numa chamada. Só administradores têm acesso, e funciona mesmo com os resultados ocultos.
+
+**Antes da noite**
+
+- Para manter a surpresa, deixe os [resultados ocultos](#ocultar-ou-agendar-a-publicação-dos-resultados) ao encerrar a votação (é a opção que já vem marcada). Se eles estiverem públicos, a tela avisa.
+- Na primeira tela, coloque as categorias na ordem da revelação (a principal por último), arrastando pelo puxador à esquerda ou pelos botões de seta. A ordem fica salva e não muda a ordem da página inicial.
+- Categorias sem nenhum voto ficam de fora.
+
+**Liberar no site durante a apresentação**
+
+Na primeira tela há essa caixa, desmarcada. Marcada, o público acompanha em **Resultados** (a aba e o aviso na página inicial aparecem sozinhos):
+
+- cada categoria aparece no site quando o vencedor é revelado na sua tela, só com o vencedor (ou os empatados), sem número de votos. A página se atualiza sozinha a cada poucos segundos;
+- quem já estava com a página de resultados aberta **antes** de você começar não precisa recarregar: com a votação encerrada, ela confere a cada 15 segundos se a cerimônia começou ou se os resultados foram publicados. Depois de uma hora parada, só volta a conferir quando a pessoa retorna à aba. A página inicial não se atualiza sozinha;
+- voltar uma cena não tira do site o que já saiu;
+- ao chegar no resumo final, **todos os resultados são publicados**, como em **Publicar resultados agora**;
+- se você sair no meio, o que já foi revelado continua no site. Ao voltar, a caixa vem marcada e diz quantas categorias já saíram;
+- para ensaiar, deixe desmarcada: nada muda no site. A caixa não aparece se os resultados já estiverem públicos.
+
+No painel, o cartão da edição mostra **Revelação ao vivo: X de N**, com os botões para publicar tudo ou **Ocultar resultados** (tira do site o que já saiu). Reabrir a votação, voltar a rascunho, ativar a edição de novo ou mudar a publicação dos resultados também encerra a revelação.
+
+Se o site não puder ser atualizado (internet caiu, por exemplo), a cerimônia continua e um aviso aparece no alto da sua tela. O que faltou vai junto na próxima categoria, ou use **Tentar de novo**.
+
+**Durante a apresentação**
+
+Para cada categoria aparecem os indicados, o suspense e o vencedor (em caso de empate, todos). Não aparece a contagem de votos. No fim, um resumo com todos os vencedores.
+
+| Para | Use |
+|---|---|
+| avançar | o botão da tela, espaço, seta para a direita ou o passador de slides |
+| voltar | **Voltar**, seta para a esquerda ou o passador |
+| sair | **Sair** (volta ao painel) |
+| ajustar o som | controle de volume no alto da tela (clique no alto-falante para silenciar) |
+| esconder as barras do navegador | F11, na maioria dos computadores |
+
+Numa chamada, para os outros ouvirem, compartilhe a aba do navegador **com o áudio**. Recarregar a página volta ao começo.
 
 ## Várias edições
 

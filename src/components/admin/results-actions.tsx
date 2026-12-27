@@ -43,29 +43,38 @@ const successMessages: Record<ResultsMode, string> = {
   hidden: "Resultados mantidos ocultos.",
 };
 
-/** Botão de publicação dos resultados de uma edição encerrada (um por situação). */
-export function ResultsActions({ edition }: { edition: Edition }) {
-  if (resultsState(edition) === "public") {
-    return (
-      <ConfirmAction
-        key="hide"
-        label="Ocultar resultados"
-        ariaLabel={`Ocultar resultados de ${edition.name}`}
-        title="Ocultar os resultados?"
-        description="O público deixa de ver os resultados até você publicar os resultados de novo."
-        variant="outline"
-        size="xl"
-        triggerClassName={buttonClass}
-        action={async () => {
-          const result = await saveResultsPublication(edition.id, "hidden");
-          if (result.ok) toast.success("Resultados ocultos.");
-          return result;
-        }}
-      />
-    );
-  }
+/**
+ * Publicação dos resultados de uma edição encerrada. Com a revelação ao vivo em
+ * andamento (`live`), dá para publicar tudo ou ocultar o que já saiu.
+ */
+export function ResultsActions({ edition, live = false }: { edition: Edition; live?: boolean }) {
+  if (resultsState(edition) === "public") return <HideResults key="hide" edition={edition} />;
 
-  return <PublicationDialog key="publication" edition={edition} />;
+  return (
+    <>
+      <PublicationDialog key="publication" edition={edition} />
+      {live && <HideResults key="hide" edition={edition} />}
+    </>
+  );
+}
+
+function HideResults({ edition }: { edition: Edition }) {
+  return (
+    <ConfirmAction
+      label="Ocultar resultados"
+      ariaLabel={`Ocultar resultados de ${edition.name}`}
+      title="Ocultar os resultados?"
+      description="O público deixa de ver os resultados até você publicar os resultados de novo."
+      variant="outline"
+      size="xl"
+      triggerClassName={buttonClass}
+      action={async () => {
+        const result = await saveResultsPublication(edition.id, "hidden");
+        if (result.ok) toast.success("Resultados ocultos.");
+        return result;
+      }}
+    />
+  );
 }
 
 function PublicationDialog({ edition }: { edition: Edition }) {
